@@ -15,8 +15,8 @@ CONFIG = {
             "label": "Google Gemini",
             "api_key_env": ["GOOGLE_API_KEY", "GEMINI_API_KEY"],
             # Kept in sync with CONFIG["gemini"]["model_name"] by load_env_overrides()
-            "default_model": "gemini-2.5-flash",
-            "models": ["gemini-2.5-flash", "gemini-3.5-flash"],
+            "default_model": "gemini-3.8-flash",
+            "models": ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash"],
         },
         "groq": {
             "type": "openai",
@@ -44,8 +44,8 @@ CONFIG = {
     "free_models": [
         {
             "provider": "gemini",
-            "model": "gemini-2.5-flash",
-            "label": "Gemini 2.5 Flash",
+            "model": "gemini-3.8-flash",
+            "label": "Gemini 3.8 Flash",
         },
     ],
 
@@ -66,7 +66,7 @@ CONFIG = {
         # - Community naming (visualizer.py)
         # - Response summaries (app.py)
         # - API key validation (app.py)
-        "model_name": "gemini-2.5-flash",
+        "model_name": "gemini-3.8-flash",
         "temperature": 0.4,
         "top_p": 0.95,
         "top_k": 40,
@@ -74,7 +74,7 @@ CONFIG = {
         "max_retries": 2,
 
         # Gemini-only knobs for the ReAct agent LLM (reasoning_engine.py)
-        "thinking_budget": 512,
+        "thinking_budget": 1024,
         "include_thoughts": True,
         "convert_system_message_to_human": False,
 
@@ -84,8 +84,13 @@ CONFIG = {
         # Thinking budget for one-shot utility calls: the result summary, plot
         # interpretations and paper relevance scoring. 0 disables reasoning entirely
         # and made the user-facing summary noticeably terser; a small budget restores
-        # its quality without spending the agent's full 512.
+        # its quality without spending the agent's full 1024.
         "utility_thinking_budget": 256,
+
+        # Gemini 3 models take thinking_level instead of thinking_budget (a budget there
+        # silently disables thinking). Used only when the model name starts with "gemini-3".
+        "thinking_level": "medium",
+        "utility_thinking_level": "low",
     },
 
     # Logging configuration

@@ -733,6 +733,22 @@ def apply_fancy_styling():
             line-height: 1.9;
         }
 
+        /* the summary box as a Streamlit container (st.container(key="ai-summary-box-N")) */
+        div[class*="st-key-ai-summary-box-"] {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.18) 0%, rgba(139, 92, 246, 0.18) 100%);
+            border: 2px solid rgba(59, 130, 246, 0.5);
+            border-radius: 20px;
+            padding: 2.5rem 3rem;
+            margin: 2rem 0;
+            box-shadow: 0 8px 32px rgba(59, 130, 246, 0.15);
+        }
+        div[class*="st-key-ai-summary-box-"] p,
+        div[class*="st-key-ai-summary-box-"] li {
+            color: var(--text-primary);
+            font-size: 1.15rem;
+            line-height: 1.9;
+        }
+
         /* Yellow pin button */
         .pin-btn-yellow button {
             background-color: #f59e0b !important;
@@ -2578,6 +2594,7 @@ def _render_simple_dialog(plot_id: str, df: pd.DataFrame):
                 params["font_size"] = st.slider("Font size", 8, 16, 10, key="dlg_den_fs")
 
             # Track n_terms changes to auto-update selection
+            params["keywords"] = _keyword_settings()
             n_terms = params["n_terms"]
             selected_terms = _term_selector("dendrogram", df, n_terms)
 
@@ -2596,6 +2613,7 @@ def _render_simple_dialog(plot_id: str, df: pd.DataFrame):
                 params["font_size"] = st.slider("Font size", 8, 16, 12, key="dlg_sim_fs")
 
             # Track n_terms changes to auto-update selection
+            params["keywords"] = _keyword_settings()
             n_terms = params["n_terms"]
             selected_terms = _term_selector("similarity", df, n_terms)
 
@@ -2637,6 +2655,7 @@ def _render_simple_dialog(plot_id: str, df: pd.DataFrame):
                 params["font_size"] = st.slider("Font size", 8, 16, 10, key="dlg_cnet_fs")
 
             # Track n_terms changes to auto-update selection
+            params["keywords"] = _keyword_settings()
             n_terms = params["n_terms"]
             selected_terms = _term_selector("cnetplot", df, n_terms)
 
@@ -2676,6 +2695,38 @@ def _render_simple_dialog(plot_id: str, df: pd.DataFrame):
     _render_plot_actions(plot_id, df)
 
 
+def _keyword_settings() -> Dict:
+    """Cluster keyword settings (simplifyEnrichment's keyword step), shown in the dendrogram, similarity
+    heatmap and cnetplot dialogs. The values are kept in session_state["keyword_settings"] (widget state is
+    dropped when a dialog closes), so the three plots use the same settings and their cluster names match."""
+    from visualizer import KEYWORD_DEFAULTS
+    D = st.session_state.setdefault("keyword_settings", dict(KEYWORD_DEFAULTS))
+    st.markdown("##### Cluster keywords")
+    c1, c2, c3, c4, c5 = st.columns(5)
+    with c1:
+        mode = st.selectbox("Keyword mode", ["enrichment", "frequency"], key="kwset_mode",
+                            index=["enrichment", "frequency"].index(D["mode"]),
+                            help="enrichment: words over-represented in the cluster's terms vs all terms of the "
+                                 "libraries used (Fisher's exact test; size = -log10 p). frequency: most common "
+                                 "words (size = count).")
+    with c2:
+        max_words = st.slider("Max keywords per cluster", 3, 20, D["max_words"], key="kwset_max",
+                              help="Largest number of keywords shown for a cluster.")
+    with c3:
+        min_term = st.slider("Min terms per keyword", 1, 5, D["min_term"], key="kwset_min_term",
+                             help="A keyword must appear in at least this many terms of the cluster.")
+    with c4:
+        min_bg = st.slider("Min background terms", 1, 20, D["min_bg"], key="kwset_min_bg",
+                           disabled=mode != "enrichment",
+                           help="Enrichment only: a keyword must appear in at least this many terms of the libraries.")
+    with c5:
+        pvalue = st.select_slider("Keyword p-value cutoff", [0.001, 0.005, 0.01, 0.05, 0.1, 0.2],
+                                  D["pvalue"], key="kwset_p", disabled=mode != "enrichment",
+                                  help="Enrichment only: keep keywords with Fisher's exact test p-value at or below this.")
+    D.update(mode=mode, max_words=max_words, min_term=min_term, min_bg=min_bg, pvalue=pvalue)
+    return dict(D)
+
+
 def _render_full_plot(plot_id: str, df: pd.DataFrame, params: Dict, visualizer):
     """Render the full plot with selected terms and params"""
     # Clear any figure deferred by a previous dialog: if this plot fails to render we
@@ -2688,6 +2739,9 @@ def _render_full_plot(plot_id: str, df: pd.DataFrame, params: Dict, visualizer):
         str(sorted((k, str(v)[:50]) for k, v in params.items() if k != "selected_terms")).encode()).hexdigest()[:8]
     _n_terms = len(params.get("selected_terms", []))
     _chart_key = f"pc_{plot_id}_{_params_hash}_{_n_terms}"
+
+    if visualizer:
+        visualizer.keyword_note = ""
 
     # Filter by selected terms if provided
     selected_terms = params.get("selected_terms")
@@ -2703,7 +2757,8 @@ def _render_full_plot(plot_id: str, df: pd.DataFrame, params: Dict, visualizer):
             height = params.get("height", 480)
             font_size = params.get("font_size", 10)
             result = visualizer.render_dendrogram_with_clusters(plot_df, n_terms=len(plot_df), method=method,
-                                                                font_size=font_size)
+                                                                font_size=font_size,
+                                                                keyword_params=params.get("keywords"))
             if result and result[0]:
                 fig = result[0]
                 fig.update_layout(
@@ -2754,7 +2809,8 @@ def _render_full_plot(plot_id: str, df: pd.DataFrame, params: Dict, visualizer):
             font_size = params.get("font_size", 12)
             result = visualizer.render_similarity_clusters_with_data(plot_df, n_terms=len(plot_df), n_clusters=clusters,
                                                                      height=height, width=width,
-                                                                     word_font_size=font_size)
+                                                                     word_font_size=font_size,
+                                                                     keyword_params=params.get("keywords"))
             if result and result[0]:
                 fig = result[0]
                 # Keep the renderer's own margins: render_similarity_clusters sizes its
@@ -2777,7 +2833,8 @@ def _render_full_plot(plot_id: str, df: pd.DataFrame, params: Dict, visualizer):
             max_genes = len(selected_genes) if selected_genes else 50
 
             result = visualizer.render_cnetplot_with_clusters(plot_df, n_terms=len(plot_df), n_clusters=clusters,
-                                                              max_genes=max_genes, font_size=font_size)
+                                                              max_genes=max_genes, font_size=font_size,
+                                                              keyword_params=params.get("keywords"))
             if result and result[0]:
                 fig = result[0]
                 fig.update_layout(
@@ -2791,6 +2848,9 @@ def _render_full_plot(plot_id: str, df: pd.DataFrame, params: Dict, visualizer):
                 st.plotly_chart(fig, use_container_width=False, key=_chart_key)
                 st.session_state["_pending_clusters"] = (result[1], result[2])
                 _defer_pdf_button(fig, "cnetplot.pdf", "dlg_pdf_cnet", width=width, height=height)
+
+    if visualizer and getattr(visualizer, "keyword_note", ""):
+        st.caption(visualizer.keyword_note)
 
 
 def _wrap_label(text, width: int = 45) -> str:
@@ -2982,8 +3042,9 @@ def _style_df(df):
 
 
 def render_enrichment_results(enrichment_df: pd.DataFrame, envelope: Dict, msg_idx: int = None,
-                              title: str = "📊 Enrichment Analysis Results"):
-    """Render enrichment results with Enrichr-style layout (ORA, or GSEA with an extra 'nes' column)"""
+                              title: str = "📊 Enrichment Analysis Results", description: str = ""):
+    """Render enrichment results with Enrichr-style layout (ORA, or GSEA with an extra 'nes' column).
+    description: what this analysis is and what it shows (from the tool call), shown under the title."""
     if enrichment_df is None or enrichment_df.empty:
         return
 
@@ -2992,7 +3053,10 @@ def render_enrichment_results(enrichment_df: pd.DataFrame, envelope: Dict, msg_i
 
     st.session_state["_enrichment_df"] = enrichment_df
 
-    st.markdown(f"### {title}")
+    if title:
+        st.markdown(f"### {title}")
+    if description:
+        st.info(description, icon="ℹ️")
 
     # === METRICS ROW ===
     col1, col2, col3, col4 = st.columns(4)
@@ -3331,13 +3395,70 @@ def _render_full_details(df: pd.DataFrame, key_suffix: str = ""):
 # MESSAGE DISPLAY
 # ===============================================================================
 
-def render_gsea_results(gsea_df: pd.DataFrame, envelope: Dict, msg_idx: int = None):
+def render_gsea_results(gsea_df: pd.DataFrame, envelope: Dict, msg_idx: int = None,
+                        title: str = "📈 GSEA Results", description: str = ""):
     """GSEA: the same results card as ORA (genes = leading edge, p = FDR, plus NES);
     the enrichment plot is an extra card in Term Analysis."""
     full = envelope.get("full_gsea_results") or {}
-    render_enrichment_results(gsea_df, envelope, msg_idx=f"{msg_idx}_gsea", title="📈 GSEA Results")
+    render_enrichment_results(gsea_df, envelope, msg_idx=f"{msg_idx}_gsea", title=title, description=description)
     st.caption(f"Ranking metric: {full.get('ranking_metric', '-')} · {full.get('method', '')} · "
                f"{full.get('genes_ranked', '-')} genes ranked · genes = leading edge, p-value = FDR")
+
+
+def _run_df(run: Dict) -> Optional[pd.DataFrame]:
+    df = run.get("df")
+    return pd.DataFrame(df) if isinstance(df, list) else df
+
+
+def _run_envelope(envelope: Dict, run: Dict) -> Dict:
+    """The response's envelope with one GSEA call's own results and plot data (cards read these)."""
+    if run.get("kind") != "GSEA":
+        return envelope
+    return {**envelope, "full_gsea_results": run.get("full") or {}, "gsea_plot_data": run.get("plot_data")}
+
+
+def render_enrichment_tabs(runs: List[Dict], envelope: Dict, msg_idx=None):
+    """Several ORA / GSEA calls in one answer: one tab per call, each with its own explanation,
+    metrics, plots, table and interpretation (the same card as a single call)."""
+    st.markdown("### 📊 Enrichment Analysis Results")
+    st.caption(f"The agent ran {len(runs)} enrichment analyses for this answer. Each tab shows one of them: "
+               f"what was tested, its results table, plots and interpretation.")
+    for k, (tab, run) in enumerate(zip(st.tabs([r["label"] for r in runs]), runs)):
+        with tab:
+            df = _run_df(run)
+            if df is None or df.empty:
+                st.info(run["description"], icon="ℹ️")
+                st.warning("No significant terms to show for this analysis.")
+                continue
+            if run.get("kind") == "GSEA":
+                render_gsea_results(df, _run_envelope(envelope, run), msg_idx=f"{msg_idx}_r{k}",
+                                    title="", description=run["description"])
+            else:
+                render_enrichment_results(df, envelope, msg_idx=f"{msg_idx}_r{k}",
+                                          title="", description=run["description"])
+
+
+def _result_cards(message_idx, envelope: Dict) -> List[Dict]:
+    """The enrichment result cards of a response, as shown in the app (the report follows the same):
+    one per ORA / GSEA call when it ran several, else the last ORA and the last GSEA as before.
+    Each: {sec, title, description, kind, df, suffix (plot-state key), plot_data, full}."""
+    runs = envelope.get("enrichment_runs") or []
+    if len(runs) > 1:
+        return [{"sec": f"run{k + 1}", "title": f"{k + 1}. {r['label']}", "description": r["description"],
+                 "kind": r.get("kind"), "df": _run_df(r), "full": r.get("full"), "plot_data": r.get("plot_data"),
+                 "suffix": f"_{message_idx}_r{k}" + ("_gsea" if r.get("kind") == "GSEA" else "")}
+                for k, r in enumerate(runs)]
+    desc = {r.get("kind"): r["description"] for r in runs}
+    out = []
+    for sec, key, title, kind, suffix in (
+            ("ora", "enrichment_df", "Over-representation analysis (ORA)", "ORA", f"_{message_idx}"),
+            ("gsea", "gsea_df", "Gene set enrichment analysis (GSEA)", "GSEA", f"_{message_idx}_gsea")):
+        df = envelope.get(key)
+        out.append({"sec": sec, "title": title, "description": desc.get(kind, ""), "kind": kind,
+                    "df": pd.DataFrame(df) if isinstance(df, list) else df,
+                    "full": envelope.get("full_gsea_results") if kind == "GSEA" else envelope.get("full_enrichment_results"),
+                    "plot_data": envelope.get("gsea_plot_data") if kind == "GSEA" else None, "suffix": suffix})
+    return out
 
 
 def toggle_pin_message(idx):
@@ -3363,10 +3484,8 @@ def _report_figures(message_idx: int, envelope: Dict) -> Dict[str, list]:
     stored_clusters = st.session_state.get("report_clusters", {})
     sid = st.session_state.current_session["id"]
     out = {}
-    for sec, key, suffix in (("ora", "enrichment_df", f"_{message_idx}"), ("gsea", "gsea_df", f"_{message_idx}_gsea")):
-        df = envelope.get(key)
-        if isinstance(df, list):
-            df = pd.DataFrame(df)
+    for card in _result_cards(message_idx, envelope):
+        sec, df, suffix = card["sec"], card["df"], card["suffix"]
         if df is None or df.empty:
             continue
         figs = []
@@ -3374,8 +3493,8 @@ def _report_figures(message_idx: int, envelope: Dict) -> Dict[str, list]:
             fig, custom = stored.get((f"{sid}{suffix}", plot_id)), True
             clusters = stored_clusters.get((f"{sid}{suffix}", plot_id))
             if plot_id == "running_score":
-                pdata = envelope.get("gsea_plot_data") or {}
-                if sec != "gsea" or not pdata.get("terms"):
+                pdata = card.get("plot_data") or {}
+                if card["kind"] != "GSEA" or not pdata.get("terms"):
                     continue
                 if fig is None:
                     name, t = min(pdata["terms"].items(), key=lambda kv: kv[1]["fdr"])
@@ -3421,7 +3540,8 @@ def _report_tool_defaults() -> Dict[str, Dict]:
     import reasoning_engine as re_mod
     schemas = {"get_gene_info": "GeneInfoInput", "db_retrieve": "DbRetrieveInput",
                "run_enrichment_analysis": "EnrichmentInput", "run_gsea": "GSEAInput",
-               "search_literature": "LiteratureSearchInput", "get_paper_annotations": "PaperAnnotationsInput"}
+               "search_literature": "LiteratureSearchInput", "get_paper_annotations": "PaperAnnotationsInput",
+               "view_uploaded_table": "ViewTableInput"}
     out = {}
     for tool, cls in schemas.items():
         model = getattr(re_mod, cls, None)
@@ -3434,8 +3554,9 @@ def _render_report_button(message: Dict, message_idx: int, query: str):
     """'Create HTML report' -> builds it (with the plots as currently configured) -> download button.
     A built report is offered again only while its plots are unchanged."""
     sid = st.session_state.current_session["id"]
-    cards = (f"{sid}_{message_idx}", f"{sid}_{message_idx}_gsea")
-    sig = tuple(sorted((k[1] + k[0][-5:], id(v)) for k, v in st.session_state.get("report_figs", {}).items()
+    result_cards = _result_cards(message_idx, message.get("envelope") or {})
+    cards = (f"{sid}_{message_idx}",) + tuple(f"{sid}{c['suffix']}" for c in result_cards)
+    sig = tuple(sorted((k[1] + k[0], id(v)) for k, v in st.session_state.get("report_figs", {}).items()
                        if k[0] in cards))
     reports = st.session_state.setdefault("reports", {})
     ready = reports.get(cards[0])
@@ -3451,6 +3572,7 @@ def _render_report_button(message: Dict, message_idx: int, query: str):
             html_doc = build_report_html(
                 message.get("content", ""), envelope, query=query,
                 figures=_report_figures(message_idx, envelope), tool_defaults=_report_tool_defaults(),
+                sections=[{k: c[k] for k in ("sec", "title", "description", "df", "kind")} for c in result_cards],
                 model=message.get("model", ""), created=message.get("created", ""),
                 logo_b64=base64.b64encode(logo.read_bytes()).decode() if logo.exists() else "")
         reports[cards[0]] = {"html": html_doc, "sig": sig,
@@ -3511,13 +3633,11 @@ def display_message_card(message: Dict, message_idx: int = None, previous_user_m
                     break
 
             # === 1. SUMMARY BOX ===
-            summary_safe = html.escape(summary).replace('\n\n', '</p><p>').replace('\n', '<br>')
-            st.markdown(f"""
-                <div class="summary-box">
-                    <div class="summary-title">🤖 AI Analysis Summary</div>
-                    <div class="summary-text"><p>{summary_safe}</p></div>
-                </div>
-            """, unsafe_allow_html=True)
+            # Rendered as markdown (bold, lists, LaTeX) inside a styled container; the text was
+            # HTML-escaped before, so **bold** and $...$ showed as raw characters.
+            with st.container(key=f"ai-summary-box-{message_idx if message_idx is not None else id(message)}"):
+                st.markdown('<div class="summary-title">🤖 AI Analysis Summary</div>', unsafe_allow_html=True)
+                st.markdown(summary)
             st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
 
             # === 2. DATA VISUALIZATIONS & TABLES ===
@@ -3536,18 +3656,24 @@ def display_message_card(message: Dict, message_idx: int = None, previous_user_m
                 card_key = f"msg_{message_idx}" if message_idx is not None else f"lit_{id(papers)}"
                 render_literature_card(papers, lit_query, card_key=card_key)
 
-            # Enrichment results
-            enrichment_df = envelope.get("enrichment_df")
-            if enrichment_df is not None:
-                if isinstance(enrichment_df, list):
-                    enrichment_df = pd.DataFrame(enrichment_df)
-                if not enrichment_df.empty:
-                    render_enrichment_results(enrichment_df, envelope, msg_idx=message_idx)
+            # Enrichment / GSEA results: one tab per call when the agent ran several in this answer
+            runs = envelope.get("enrichment_runs") or []
+            if len(runs) > 1:
+                render_enrichment_tabs(runs, envelope, msg_idx=message_idx)
+            else:
+                desc = {r.get("kind"): r.get("description", "") for r in runs}
+                enrichment_df = envelope.get("enrichment_df")
+                if enrichment_df is not None:
+                    if isinstance(enrichment_df, list):
+                        enrichment_df = pd.DataFrame(enrichment_df)
+                    if not enrichment_df.empty:
+                        render_enrichment_results(enrichment_df, envelope, msg_idx=message_idx,
+                                                  description=desc.get("ORA", ""))
 
-            # GSEA results
-            gsea_df = envelope.get("gsea_df")
-            if gsea_df is not None and not gsea_df.empty:
-                render_gsea_results(gsea_df, envelope, msg_idx=message_idx)
+                # GSEA results
+                gsea_df = envelope.get("gsea_df")
+                if gsea_df is not None and not gsea_df.empty:
+                    render_gsea_results(gsea_df, envelope, msg_idx=message_idx, description=desc.get("GSEA", ""))
 
             # Database results
             db_results = envelope.get("full_db_results") or envelope.get("db")
@@ -3639,44 +3765,27 @@ def display_message_card(message: Dict, message_idx: int = None, previous_user_m
                     return "Tool completed - results received", "success"
                 return "Tool completed with brief response - may need additional queries for more detail", "info"
 
-            def format_param_value(key: str, value: str) -> str:
+            def format_param_value(key: str, value) -> str:
                 """Format parameter value - truncate gene lists, show counts"""
                 if key.lower() == "genes":
-                    # Count genes and show abbreviated
-                    genes = [g.strip() for g in value.split(",") if g.strip()]
+                    # Count genes and show abbreviated (a list, or one comma/space/newline separated string)
+                    items = value if isinstance(value, (list, tuple)) else re.split(r"[,\s;]+", str(value))
+                    genes = [str(g).strip() for g in items if str(g).strip()]
+                    value = ", ".join(genes)
                     n_genes = len(genes)
                     if n_genes > 3:
                         return f"{n_genes} genes ({genes[0]}, {genes[1]}, ...)"
                     return f"{n_genes} genes ({value})"
-                elif len(value) > 80:
+                value = str(value)
+                if len(value) > 80:
                     return value[:77] + "..."
                 return value
 
             def get_default_params(tool_name: str) -> dict:
-                """Get default parameters for each tool"""
-                defaults = {
-                    "run_enrichment_analysis": {
-                        "libraries": "GO_Biological_Process_2023, KEGG_2021_Human, Reactome_2022, WikiPathways_2021",
-                        "p_value_threshold": "0.05",
-                        "top_n": "All significant"
-                    },
-                    "search_literature": {
-                        "max_results": "20",
-                        "min_year": "None",
-                        "max_year": "None",
-                        "sort_by": "relevance"
-                    },
-                    "get_gene_info": {
-                        "organism": "9606 (Human)"
-                    },
-                    "db_retrieve": {
-                        "task": "auto",
-                        "organism": "9606 (Human)",
-                        "limit": "20",
-                        "include_genes": "False"
-                    }
-                }
-                return defaults.get(tool_name, {})
+                """Default parameter values of the tool, from its input schema (the values the
+                tool really uses; None = not set, not shown)."""
+                return {k: v for k, v in _report_tool_defaults().get(tool_name, {}).items()
+                        if v not in (None, "")}
 
             # === SUMMARY METRICS ===
             st.markdown("#### 📊 Execution Summary")
@@ -3702,11 +3811,16 @@ def display_message_card(message: Dict, message_idx: int = None, previous_user_m
                 st.caption("Each step shows the model's Thought → Action → Observation cycle")
 
                 tool_step_num = 0
+                # the plan check can leave two final-answer messages; mark the answer once, at the last
+                last_final = max((j for j, s in enumerate(reasoning_steps)
+                                  if isinstance(s, dict) and s.get("type") == "final_answer"), default=None)
                 for i, step in enumerate(reasoning_steps):
                     if not isinstance(step, dict):
                         continue
 
                     step_type = step.get("type", "")
+                    if step_type == "final_answer" and i != last_final:
+                        continue
 
                     # --- QUERY STEP ---
                     if step_type == "query":
@@ -3756,9 +3870,12 @@ def display_message_card(message: Dict, message_idx: int = None, previous_user_m
                         with params_col:
                             st.markdown("**Parameters:**")
 
-                            # Parse provided args
+                            # Provided args: the exact dict when recorded, else parse the display string
                             provided_params = {}
-                            if args_raw and "=" in args_raw:
+                            if isinstance(step.get("args_dict"), dict):
+                                provided_params = {k: v for k, v in step["args_dict"].items()
+                                                   if v not in (None, "")}
+                            elif args_raw and "=" in args_raw:
                                 for part in args_raw.split(", "):
                                     if "=" in part:
                                         k, v = part.split("=", 1)
@@ -3769,7 +3886,7 @@ def display_message_card(message: Dict, message_idx: int = None, previous_user_m
                             all_params = {**defaults, **provided_params}
 
                             for k, v in all_params.items():
-                                formatted_v = format_param_value(k, str(v))
+                                formatted_v = format_param_value(k, v)
                                 if k in provided_params:
                                     st.markdown(f"  - **{k}**: `{formatted_v}`")
                                 else:
@@ -3781,9 +3898,6 @@ def display_message_card(message: Dict, message_idx: int = None, previous_user_m
 
                             st.markdown("**Observation:**")
                             st.info(summary)
-
-                            with st.expander("See full tool response", expanded=False):
-                                st.text(observation_raw)
 
                         st.markdown("---")
 
@@ -4319,7 +4433,7 @@ def render_overview_page():
     # ── 2. REACT PATTERN ──
     st.markdown("### ReAct Reasoning Pattern")
     st.markdown("""
-    Enrich.AI uses a **ReAct (Reason + Act)** agent pattern powered by **Google Gemini 2.5 Flash** 
+    Enrich.AI uses a **ReAct (Reason + Act)** agent pattern powered by **Google Gemini 3.8 Flash** 
     and orchestrated via **LangGraph**. There is no fixed pipeline — the model decides the workflow 
     based on the biology of the question.
     """)
@@ -5320,6 +5434,7 @@ def handle_user_query(query: str):
         engine = st.session_state.reasoning_engine
         engine.previous_envelopes = st.session_state.current_session.setdefault("engine_memory", [])
         engine.uploaded_tables = st.session_state.current_session.setdefault("uploaded_tables", {})
+        engine.conversation_messages = st.session_state.current_session.setdefault("engine_messages", [])
         result = engine.run(
             query,
             selected_libraries=st.session_state.selected_libraries or None,

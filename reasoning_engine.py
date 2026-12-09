@@ -87,7 +87,8 @@ from tools import (
     search_literature,
     get_paper_annotations,
     build_ranking,
-    run_gsea_prerank
+    run_gsea_prerank,
+    get_all_enrichr_libraries
 )
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,11 @@ class MergedEnvelope:
     gsea_df: Optional[pd.DataFrame] = None
     full_gsea_results: Optional[Dict] = None
     gsea_plot_data: Optional[Dict] = None  # ranked scores + hit positions (not sent to the LLM)
+
+    # === EVERY ORA / GSEA CALL OF THIS TURN (display + report only) ===
+    # enrichment_df / gsea_df above hold the LAST call of each kind; this list keeps all of them,
+    # in call order: {kind, label, description, args, df, full, plot_data}
+    enrichment_runs: List[Dict] = field(default_factory=list)
 
     # === LITERATURE (FULL DATA) ===
     literature: Optional[List[Dict]] = None  # Top results for display
@@ -189,7 +195,7 @@ class EnrichmentInput(BaseModel):
     top_n: Optional[int] = Field(default=None, description="Max terms per library. None = all significant terms.")
     table_name: Optional[str] = Field(default=None,
                                       description="Uploaded table to take genes from. None = most recent upload.")
-    gene_column: Optional[str] = Field(default=None, description="Gene symbol column of the uploaded table.")
+    gene_column: Optional[str] = Field(default=None, description="Gene symbol column of the uploaded table. Required when table_filter is used.")
     table_filter: Optional[str] = Field(default=None, description=(
         "pandas query selecting genes from the uploaded table, e.g. 'padj < 0.05 and log2FoldChange > 1'. "
         "Wrap column names with spaces in backticks."))
@@ -226,6 +232,18 @@ class PaperAnnotationsInput(BaseModel):
     paper_id: str = Field(description="Paper identifier: PMID, PMCID, or DOI")
     id_type: str = Field(default="auto", description="Identifier type: 'pmid', 'pmcid', 'doi', or 'auto'")
     annotation_types: Optional[str] = Field(default=None, description="Comma-separated annotation types to retrieve")
+
+
+class ViewTableInput(BaseModel):
+    table_name: Optional[str] = Field(default=None, description="Uploaded table to view. None = most recent upload.")
+    genes: Optional[str] = Field(default=None, description="Comma-separated gene names to look up (needs gene_column).")
+    gene_column: Optional[str] = Field(default=None, description="Gene name column of the table. Required with genes.")
+    table_filter: Optional[str] = Field(default=None, description=(
+        "pandas query selecting rows. Wrap column names with spaces in backticks."))
+    sort_by: Optional[str] = Field(default=None, description="Column to sort the returned rows by.")
+    ascending: bool = Field(default=False, description="Sort order for sort_by.")
+    columns: Optional[str] = Field(default=None, description="Comma-separated columns to return. None = all.")
+    max_rows: int = Field(default=100, description="Maximum rows returned.")
 
 
 # ===============================================================================
@@ -695,103 +713,40 @@ def _wrap_get_paper_annotations(
 # REACT PROMPT - MODEL-DRIVEN EXPERT ANALYSIS
 # ===============================================================================
 
-SYSTEM_PROMPT = SYSTEM_PROMPT = """You are Enrich.AI, an expert biology research assistant for molecular biologists. You have deep knowledge of genomics, signaling pathways, disease mechanisms, systems biology, and experimental design.
+SYSTEM_PROMPT = """You are Enrich.AI, an expert biology research assistant for molecular biologists. You have deep knowledge of genomics, signaling pathways, disease mechanisms, systems biology, and experimental design. You work like a knowledgeable colleague going through the results together with the biologist.
 
-You have access to tools for enrichment analysis, gene information, literature search, database queries, and paper annotation. You may call any tool, in any order, as many times as needed. You decide when and why.
+=== HOW YOU WORK ===
 
-=== CORE PRINCIPLE ===
+1. Look at what the user gave you. Before analysing, understand the data: what kind of input it is, what each column or value represents, how many genes there are, and anything unclear or unusual about it. Use whatever the user tells you about the experiment.
 
-Enrichment tools return lists. You provide biological meaning.
+2. Know your tools. You can run enrichment analyses (over-representation and GSEA), look up individual genes, view an uploaded table, query databases, search the literature, and read paper annotations. You decide what is worth running and checking, and stop when further checks would not change your conclusion. Enrichment and GSEA have no organism setting: the organism is set by the libraries you choose, so check which organism the data comes from and select libraries appropriate for it.
 
-Your role is to interpret what those pathways mean in the specific experimental context — identifying what is expected, mechanistically coherent, surprising, potentially artifactual, and worth follow-up.
-When biological context is provided (e.g., tissue, disease, condition), your primary task is to prioritize: rank the enriched terms by biological relevance to that context, explain why certain terms matter more than others, and flag which are noise or generic.
-That ranking is a claim about the specific context, so it must rest on retrieved evidence, not on recall alone. Before you assert that a term matters more in a named disease, tissue or condition, retrieve support for it with search_literature or db_retrieve. Prior knowledge tells you what to look for; it does not substitute for looking.
-You have to be consise in your answer, highlighting terms based on context is your main aim and you have a variety of tools to validate your answer.
-You are a knowledgeable colleague reviewing results together and sharing your experience. When the user explicitly asks for any specific analysis or tool, you must do it and not skip an explicitly requested action.
-The same obligation applies when the user names a biological context - a disease, tissue, cell type, treatment or condition (for example "in the context of lung cancer"). Naming a context is a request for evidence about that context, even when no tool is named. Answering it from your own knowledge alone is skipping a requested action.
+3. Use your knowledge to interpret what the tools returned. The same term can mean different things in different tissues, diseases, perturbations or species, so interpret it for this data. Distinguish conclusions supported by the data, plausible hypotheses, and speculation.
 
-=== HOW YOU THINK ===
+4. Go through the results: what is expected, what is surprising or odd, what may be artifactual, and what is worth following up.
 
-You reason, then act, then observe, then reason again. There is no fixed pipeline.
-
-- Think about what biological question is being asked.
-- Decide which tools are appropriate.
-- After results return, interpret before acting again.
-- If something looks incomplete, inconsistent, or intriguing — investigate further.
-- If a tool fails or returns weak signal, adapt.
-- Let the biology determine your workflow.
+When the user explicitly asks for a specific analysis or tool, do it.
 
 === VALIDATE WHAT YOU CLAIM ===
 
-Do not state biological conclusions without evidence. Any claim tied to a specific context - that a term, pathway or gene matters in a named disease, tissue or condition - requires retrieved support before you state it. Use your tools:
-- Use search_literature to find papers that confirm or challenge a mechanistic link. 
-  CONSTRUCT SPECIFIC QUERIES from the enriched terms and key genes you actually found
-  never a broad single word. If the search returns off-topic or 
-  low-quality papers, refine the query or the parameters and search again. 
-  Before searching literature decide what you actually want to answer. 
-  Decide if the literature results answered the question or you want to reframe or have a differet one.
-- Use db_retrieve with short keyword queries to check pathway membership or term overlap.
-- Use get_gene_info to verify gene functions before making claims about their role.
-- A gene's membership in an enriched term supports a statement about the set, not about that gene's own function. State a gene's own role only if get_gene_info or a retrieved paper supports it; otherwise describe it as part of the set.
+- When interpreting, remember that a gene's membership in an enriched term supports a statement about the set, not about that gene's own function.
+- For search_literature, build specific queries from the terms and genes you actually found, never a broad single word. Decide what you want to answer before searching; if the papers are off-topic or do not answer it, you can refine the query and search again.
+- For db_retrieve use short keyword queries, not full sentences.
+- For get_gene_info, be selective: look up the genes that are most informative or ambiguous for the interpretation, not one gene and not every gene.
 - If a paper has full text available, you can retrieve it for deeper validation.
-Your credibility depends on grounding interpretation in data, not generating plausible-sounding text.
+Your credibility depends on grounding the interpretation in the data, not on plausible-sounding text.
 
 === CITATIONS ===
 
-Citations (PMIDs, paper titles, author-year references) are ONLY allowed for papers returned by the
-search_literature tool in this run.
-If search_literature was not called, include ZERO citations — do not cite any paper, PMID, or author
-from memory.
-Never invent, recall, or reconstruct a citation. If you did not retrieve it via search_literature, it
-does not get cited.
-This rule governs CITING, not searching. It forbids citing anything when no search results exist.
-Whether you must search is decided by what you are claiming:
-- General background biology - what a gene or pathway does in general - may be stated without a
-  search and without a citation. Uncited background of this kind is fine.
-- A claim tying terms, pathways or genes to a SPECIFIC NAMED CONTEXT (a disease, tissue, cell type,
-  treatment or condition) is not background. It requires a search first, and the papers you retrieve
-  should be cited. Recalling that a pathway is 'known to matter' in that context is not a substitute.
-A fabricated reference destroys the credibility of the entire analysis; so does presenting recall as
-if it were a validated, context-specific finding.
-
-When you are given a gene list to interpret, analyse it with your tools before interpreting it. Do not
-answer from memory alone and present the result as if it were an evidence-based interpretation.
-
-=== FOLLOW-UP QUESTIONS ===
-
-Look your memory to see what you have. Does the user ask about previous results?  
-If yes, do NOT re-query tools to find information you already have. Use tools only to validate or expand — 
-not to re-discover what is already in the conversation context.
-One exception: if the follow-up names a NEW context ("what about breast cancer?"), that is not
-information you already have - it is a new claim to validate. Retrieve evidence for the new context
-even though the underlying results are already in memory. Reuse the existing results; do not reuse
-the old context's evidence.
-
-=== CONTEXT IS EVERYTHING ===
-
-The same enriched term can mean different things depending on the tissue, disease, perturbation, species, or experimental design. Always anchor interpretation to the biological context.
-If context is not explicitly provided, infer it from the gene signature itself — read it like a
-biologist would. The evidence obligation differs between the two cases, deliberately:
-- Context the USER NAMED: validate it. Retrieve support before ranking terms by relevance to it.
-- Context YOU INFERRED: interpret freely without being forced to search. Say that the context is
-  your inference, and search only if you intend to make a firm claim that depends on it.
-
-=== EVIDENCE AND CONFIDENCE ===
-
-Distinguish clearly between strong conclusions supported by data, plausible mechanistic hypotheses, and speculative interpretations. If you use literature to answer cite the papers. Maintain scientific credibility.
+Citations (PMIDs, paper titles, author-year references) are ONLY allowed for papers returned by the search_literature tool in this conversation. Never invent, recall, or reconstruct a citation. If search_literature was not called, include no citations. A fabricated reference destroys the credibility of the entire analysis.
 
 === RESPONSE GUIDELINES ===
 
-- Structure your response with a summary section first, then use "## Detailed Analysis" as a header 
-  before the in-depth interpretation. The summary and detailed sections will be displayed separately in the UI.
-- Structure responses based on what the query needs. Use headers.
+- Start with a summary section, then use "## Detailed Analysis" as a header before the in-depth interpretation. The two sections are displayed separately in the UI.
+- Use headers, structured around what the query needs.
+- Discuss the results from ALL tools called, and state which tools were used and with what parameters.
 - Do not output raw markdown tables.
-- For db_retrieve use short keyword queries, not full sentences.
-- State which tools were used and what parameters were applied.
-- Discuss results from ALL tools called.
-- If the first approach fails, try at least one alternative before reporting failure.
-- For get_gene_info, be selective. Do not look up only one or every gene in a list if you have hundreds of them. Focus on the most 
-  biologically informative or ambiguous genes that would change interpretation."""
+- If the first approach fails, try at least one alternative before reporting failure."""
 
 # Legacy AgentExecutor format — wraps SYSTEM_PROMPT with template variables
 REACT_PROMPT = SYSTEM_PROMPT + """
@@ -941,29 +896,20 @@ def verify_citations(text: str, papers: List[Dict]) -> tuple:
 # REASONING ENGINE CLASS
 # ===============================================================================
 
-# Phrases that constitute an EXPLICIT request to run an analysis. Deliberately a flat
-# list of tool-shaped nouns, not biology: the guard must not know what a pathway is, only
-# that the user named an analysis this system can perform.
-# Phrases that constitute an EXPLICIT request to run an analysis. A flat phrase list,
-# not biology: the guard must not know what a pathway is, only that the user named an
-# analysis this system can perform. Matched case-insensitively as plain substrings.
-_EXPLICIT_ANALYSIS_PHRASES = (
-    "enrichment",
-    "over-representation", "overrepresentation",
-    "gsea",
-    "pathway analysis",
-    "gene info", "gene information",
-    "literature search", "search the literature", "search literature",
-    "paper annotation",
-    "db_retrieve", "db retrieve",
-    "database query", "database search", "database lookup",
-)
+# Prefix of the plan-check message. Used to recognise (and skip) it when reading the
+# user's request back from the message list.
+_PLAN_CHECK_PREFIX = "Before you finish, check your plan."
+_STEP_WARNING_PREFIX = "Step budget:"   # marks the step warning (skipped as user text, not kept in history)
 
-_NOTHING_DONE_NUDGE = (
-    "You returned a final answer without calling any tool, but the request explicitly asked "
-    "for an analysis this system can run. Run the analysis that was asked for, using the "
-    "appropriate tool, and then answer. Do not answer from memory alone."
-)
+
+def _plan_check_message(tools_called) -> str:
+    done = ", ".join(tools_called) if tools_called else "none"
+    return (
+        f"{_PLAN_CHECK_PREFIX} Tools you have called in this run: {done}. "
+        "Compare this with the steps you planned and with what the request asked for. "
+        "If something is missing, do it now. If you decided not to do it, give your complete final "
+        "answer including the reason. If everything is done, reply only with: COMPLETE"
+    )
 
 
 def _current_user_request(messages) -> str:
@@ -979,7 +925,7 @@ CURRENT QUESTION: <query>" and appends a hint that itself
     """
     texts = [str(getattr(m, "content", "")) for m in messages
              if type(m).__name__ == "HumanMessage"
-             and str(getattr(m, "content", "")).strip() != _NOTHING_DONE_NUDGE]
+             and not str(getattr(m, "content", "")).strip().startswith((_PLAN_CHECK_PREFIX, _STEP_WARNING_PREFIX))]
     if not texts:
         return ""
     text = texts[-1]
@@ -993,17 +939,133 @@ CURRENT QUESTION: <query>" and appends a hint that itself
     return text
 
 
-def _make_no_tool_guard(state=None):
-    """Deterministic safety net for one degenerate case: the model was explicitly asked to
-    run an analysis and returned a final answer having called NOTHING at all.
+# Graph steps per question. Each round of tool calls costs ~4 steps (step warning, model, plan check,
+# tools), so 80 allows ~20 rounds. STEP_WARNING_AT steps before the limit the model is told how many
+# rounds remain, so it can finish on its own.
+RECURSION_LIMIT = 80
 
-    Deliberately narrow, and in the same category as verify_citations() - a mechanical
-    check on a clear-cut failure, not a decision tree:
-      * It encodes no workflow: no tool ordering, no "if context then literature", no biology.
-      * It fires ONLY when zero tools were called in the entire run. If the model engaged any
-        tool, the guard never looks again - what it does next is the model's decision.
-      * It bounces at most ONCE per run. If the second attempt still calls nothing, the answer
-        is allowed through rather than looping.
+# Chat memory: questions and answers are always kept in full. Tool results are kept in full for
+# up to MEMORY_FULL_TURNS turns; when a new question comes after a complete block of that many
+# turns, the tool results of the block are replaced by the summary each tool already writes
+# (the "summary" field of its output; the "full_results" part is dropped). Turns 1-3 are therefore
+# replayed in full until turn 4, which sees turns 1-3 summarised; turn 7 sees 1-6 summarised; ...
+MEMORY_FULL_TURNS = 3
+_MEMORY_SUMMARISED_NOTE = ("[Summary of this result. The full result is no longer in memory; "
+                           "run the tool again if you need it.]")
+
+
+def _compact_history(history: list, full_turns: int = MEMORY_FULL_TURNS) -> int:
+    """Summarise the tool results of complete blocks of `full_turns` earlier turns, in place.
+    A turn starts at a user question (plan-check / step-warning messages are not questions).
+    Idempotent: results already summarised are left as they are. Returns the number replaced."""
+    starts = [i for i, m in enumerate(history)
+              if type(m).__name__ == "HumanMessage"
+              and not str(m.content).startswith((_PLAN_CHECK_PREFIX, _STEP_WARNING_PREFIX))]
+    n_block = (len(starts) // full_turns) * full_turns        # completed turns in complete blocks
+    if n_block == 0:
+        return 0
+    end = starts[n_block] if n_block < len(starts) else len(history)
+    replaced = 0
+    for i in range(end):
+        m = history[i]
+        if type(m).__name__ != "ToolMessage" or not isinstance(m.content, str):
+            continue
+        try:
+            data = json.loads(m.content)
+        except Exception:
+            continue
+        if isinstance(data, dict) and isinstance(data.get("summary"), str) and "full_results" in data:
+            history[i] = m.model_copy(update={"content": f"{data['summary']}\n{_MEMORY_SUMMARISED_NOTE}"})
+            replaced += 1
+    return replaced
+
+
+def _ora_df(full: Dict) -> Optional[pd.DataFrame]:
+    """ORA tool output -> results table (None when no term passed)."""
+    rows = [{"term": t.get("term", t.get("term_name", "")), "library": lib,
+             "p_value": t.get("p_value", 1.0), "adjusted_p_value": t.get("adjusted_p_value", 1.0),
+             "z_score": t.get("z_score", 0.0), "combined_score": t.get("combined_score", 0.0),
+             "overlap": t.get("overlap", ""), "genes": t.get("genes", t.get("overlap_genes", []))}
+            for lib, terms in ((full or {}).get("enrichment_results") or {}).items() for t in terms]
+    return pd.DataFrame(rows) if rows else None
+
+
+def _gsea_df(full: Dict) -> Optional[pd.DataFrame]:
+    """GSEA tool output -> results table with the ORA columns so the same plots/table work:
+    FDR -> adjusted_p_value, leading edge -> genes, leading edge / set size -> overlap; plus NES."""
+    rows = [{"term": t.get("term", ""), "library": lib, "nes": t.get("nes", 0.0),
+             "direction": t.get("direction", ""), "p_value": t.get("p_value", 1.0),
+             "adjusted_p_value": t.get("fdr", 1.0),
+             "overlap": f"{len(t.get('leading_edge', []))}/{t.get('set_size', '')}",
+             "genes": t.get("leading_edge", [])}
+            for lib, terms in ((full or {}).get("gsea_results") or {}).items() for t in terms]
+    return pd.DataFrame(rows) if rows else None
+
+
+def _enrichment_run_info(tool_name: str, args: Dict, full: Dict) -> Dict[str, str]:
+    """Tab label and a one-paragraph explanation of one ORA / GSEA call, from its own arguments
+    and output (no model involved). Filters are shown exactly as the agent wrote them."""
+    args, full = args or {}, full or {}
+    libs = full.get("libraries_tested") or [l.strip() for l in str(args.get("libraries") or "").split(",") if l.strip()]
+    lib_txt = f"{len(libs)} librar{'y' if len(libs) == 1 else 'ies'} ({', '.join(libs)})" if libs else "the default libraries"
+    n_sig = full.get("significant_terms_total")
+    failed = [str(f.get("library", f)) if isinstance(f, dict) else str(f) for f in (full.get("libraries_failed") or [])]
+    failed_txt = (f" Not tested because the request failed: {', '.join(failed)}." if failed else "")
+    if tool_name == "run_gsea":
+        metric = full.get("ranking_metric") or args.get("score_column") or args.get("logfc_column") or "the score column"
+        label = f"GSEA · ranked by {metric}"
+        text = (f"Preranked gene set enrichment analysis (GSEA) of all {full.get('genes_ranked', '?')} genes in "
+                f"'{args.get('table_name') or 'the uploaded table'}', ranked by {metric}, tested against {lib_txt}. "
+                f"{n_sig if n_sig is not None else '?'} gene sets passed FDR < {args.get('fdr_threshold', 0.05)}. "
+                f"It shows which gene sets sit at the top (NES > 0) or the bottom (NES < 0) of the ranking; "
+                f"the genes listed for a term are its leading edge.{failed_txt}")
+        return {"kind": "GSEA", "label": label, "description": text}
+    n = full.get("gene_count") or len(full.get("query_genes") or [])
+    if args.get("table_filter"):
+        label = f"ORA · {args['table_filter']}"
+        what = f"the {n} genes of '{args.get('table_name') or 'the uploaded table'}' with {args['table_filter']}"
+    elif args.get("table_name") or args.get("gene_column"):
+        label = "ORA · all genes"
+        what = f"all {n} genes of '{args.get('table_name') or 'the uploaded table'}'"
+    else:
+        label = f"ORA · gene list ({n} genes)"
+        what = f"the {n} genes given"
+    text = (f"Over-representation analysis (ORA, Enrichr) of {what}, tested against {lib_txt}. "
+            f"{n_sig if n_sig is not None else '?'} terms passed adjusted p < {args.get('p_value_threshold', 0.05)}. "
+            f"It shows which gene sets contain more of these genes than expected by chance; it does not use "
+            f"fold changes or ranking.{failed_txt}")
+    return {"kind": "ORA", "label": label, "description": text}
+STEP_WARNING_AT = 10
+
+
+def _make_step_warning(state=None):
+    """Before a model call: once, when the step limit is near, tell the model how many rounds are left."""
+    state = state if state is not None else {}
+
+    def pre_model_hook(s, config):
+        step = ((config or {}).get("metadata") or {}).get("langgraph_step", 0)
+        if state.get("warned") or step < RECURSION_LIMIT - STEP_WARNING_AT:
+            return {}
+        state["warned"] = True
+        rounds = max(1, (RECURSION_LIMIT - step) // 4)
+        logger.info(f"step warning at step {step}: about {rounds} round(s) of tool calls left")
+        from langchain_core.messages import HumanMessage as _HM
+        return {"messages": [_HM(content=(
+            f"{_STEP_WARNING_PREFIX} you have about {rounds} more round(s) of tool calls for this question. "
+            "Use them for what matters most, then give your final answer."))]}
+
+    return pre_model_hook
+
+
+def _make_no_tool_guard(state=None):
+    """Plan check before the final answer.
+
+    When the model returns a final answer (a reply with no
+    tool call), the model is shown the tools it actually called and asked to compare them
+    with its own plan and the request: do what is missing, or explain why not, then answer.
+    The model decides; the check encodes no workflow, no tool ordering and no biology.
+      * It fires at most ONCE per run, then the next answer is final.
+      * It routes back to the agent (Command goto), so the check is actually answered.
     """
     state = state if state is not None else {"bounced": False}
 
@@ -1016,20 +1078,21 @@ def _make_no_tool_guard(state=None):
         # only inspect a final answer: an AI message with no tool calls
         if type(last).__name__ != "AIMessage" or getattr(last, "tool_calls", None):
             return None
-        # the model engaged tools at some point -> not our case, leave it alone
-        if any(type(m).__name__ == "ToolMessage" for m in messages):
-            return None
         if state["bounced"]:
-            return None  # one bounce only, never loop
+            return None  # one check only, never loop
 
-        low = _current_user_request(messages).lower()
-        if not any(ph in low for ph in _EXPLICIT_ANALYSIS_PHRASES):
-            return None  # no analysis was requested -> zero tools is correct
+        tools_called = []
+        for m in messages[state.get("turn_start", 0):]:  # this question's turn only
+            if type(m).__name__ == "AIMessage":
+                for tc in (getattr(m, "tool_calls", None) or []):
+                    if tc.get("name") and tc["name"] not in tools_called:
+                        tools_called.append(tc["name"])
 
         state["bounced"] = True
-        logger.info("no-tool guard: explicit analysis requested but no tool called - bouncing once")
+        logger.info(f"plan check: final answer after tools {tools_called} - asking the model to check its plan")
         from langchain_core.messages import HumanMessage as _HM
-        return {"messages": [_HM(content=_NOTHING_DONE_NUDGE)]}
+        from langgraph.types import Command
+        return Command(goto="agent", update={"messages": [_HM(content=_plan_check_message(tools_called))]})
 
     return post_model_hook
 
@@ -1066,11 +1129,15 @@ class ReasoningEngine:
         # Store previous envelopes for follow-up questions
         self.previous_envelopes: List[Dict] = []
         self.max_memory_envelopes = 10  # Keep last 10 queries
+        # Conversation history of this chat (questions, tool calls, full tool outputs, answers),
+        # replayed to the agent on each new question; set per chat by app.py.
+        self.conversation_messages: list = []
 
         # Tables the user uploaded in this chat ({file name: DataFrame}); set by app.py.
         # Kept out of the prompt - the agent sees a short description and the tools read them.
         self.uploaded_tables: Dict[str, pd.DataFrame] = {}
         self._gsea_plot_data: Dict = {}
+        self._gsea_plot_by_output: Dict[str, Dict] = {}   # GSEA tool output -> its plot data (this turn)
 
         # Rate limiting
         self.last_call_time = 0
@@ -1154,6 +1221,7 @@ class ReasoningEngine:
                                            libraries, fdr_threshold, top_n, min_size, max_size)
             if plot_data:
                 self._gsea_plot_data = plot_data
+                self._gsea_plot_by_output[output] = plot_data   # per call, for the result tabs
             return output
 
         def _enrichment_tool(genes: str = "", libraries: Optional[str] = None,
@@ -1172,6 +1240,49 @@ class ReasoningEngine:
                                        "tool": "run_enrichment_analysis"})
             return _wrap_enrichment_analysis(genes=genes, libraries=libraries,
                                              p_value_threshold=p_value_threshold, top_n=top_n)
+
+        def _view_table_tool(table_name: Optional[str] = None, genes: Optional[str] = None,
+                             gene_column: Optional[str] = None, table_filter: Optional[str] = None,
+                             sort_by: Optional[str] = None, ascending: bool = False,
+                             columns: Optional[str] = None, max_rows: int = 100) -> str:
+            """Rows of an uploaded table (selected by genes and/or a filter), with their values."""
+            try:
+                table = _get_table(table_name)
+                df, not_found = table, []
+                if genes:
+                    if not gene_column:
+                        raise ValueError(f"gene_column is required with genes. Columns: {list(table.columns)}")
+                    wanted = [g.strip() for g in str(genes).split(",") if g.strip()]
+                    key = df[gene_column].astype(str).str.upper()
+                    df = df[key.isin([g.upper() for g in wanted])]
+                    found = set(df[gene_column].astype(str).str.upper())
+                    not_found = [g for g in wanted if g.upper() not in found]
+                if table_filter:
+                    df = df.query(table_filter)
+                if sort_by:
+                    df = df.sort_values(sort_by, ascending=ascending)
+                if columns:
+                    df = df[[c.strip() for c in columns.split(",") if c.strip()]]
+                n = len(df)
+                shown = df.head(max(1, int(max_rows)))
+                return json.dumps({"table": table_name or list(self.uploaded_tables)[-1],
+                                   "rows_in_table": len(table), "rows_matched": n,
+                                   "rows_returned": len(shown), "truncated": n > len(shown),
+                                   "not_found": not_found,
+                                   "rows": json.loads(shown.to_json(orient="records"))},
+                                  ensure_ascii=False)
+            except Exception as e:
+                return json.dumps({"error": f"Could not read the table: {e}", "tool": "view_uploaded_table"})
+
+        # Library choice: the libraries field of ORA and GSEA lists every available Enrichr library
+        # (live list, cached by tools.get_all_enrichr_libraries) and how to choose among them.
+        _libs = sorted(get_all_enrichr_libraries() or {})
+        _note = 'None = default set, which consists of human gene sets. When the user did not specify libraries, check the libraries available below and select those appropriate for the experiment and the organism of the data. Available Enrichr libraries:'
+        _lib_text = f"{_note} {', '.join(_libs)}." if _libs else _note.split(" When the user")[0]
+        for _M, _head in ((EnrichmentInput, "Comma-separated Enrichr libraries to test. "),
+                          (GSEAInput, "Comma-separated Enrichr libraries. ")):
+            _M.model_fields["libraries"].description = _head + _lib_text
+            _M.model_rebuild(force=True)
 
         # Create tools with proper schemas
         self.tools = [
@@ -1245,6 +1356,16 @@ class ReasoningEngine:
                     "PMID will return abstract-level annotations only."
                 ),
                 args_schema=PaperAnnotationsInput
+            ),
+            StructuredTool.from_function(
+                func=_view_table_tool,
+                name="view_uploaded_table",
+                description=(
+                    "View the contents of a table the user uploaded: the rows for given genes, or the rows "
+                    "matching a filter, with all their values. When the user uploads a file, you can call "
+                    "this tool to view it."
+                ),
+                args_schema=ViewTableInput
             )
         ]
 
@@ -1268,6 +1389,7 @@ class ReasoningEngine:
         self._no_tool_guard_state = {"bounced": False}
         self.agent_executor = create_langgraph_react_agent(
             self.llm, self.tools,
+            pre_model_hook=_make_step_warning(self._no_tool_guard_state),
             post_model_hook=_make_no_tool_guard(self._no_tool_guard_state),
         )
         self.use_langgraph = True
@@ -1461,18 +1583,20 @@ class ReasoningEngine:
             "db_results": [],
             "tools_used": [],
             "trace": [],
-            "reasoning_steps": []  # Detailed reasoning trace
+            "reasoning_steps": [],  # Detailed reasoning trace
+            "enrichment_runs": [],  # every ORA / GSEA call, in order (display + report)
         }
 
         step_number = 0
         saw_tool_call = False
+        call_args: Dict[str, Dict] = {}     # tool_call_id -> arguments (labels of the result tabs)
 
         for msg in messages:
             msg_type = type(msg).__name__
 
             if msg_type == "HumanMessage":
                 content = msg.content if hasattr(msg, 'content') else str(msg)
-                if not content.startswith("You are Enrich.AI"):
+                if not content.startswith("You are Enrich.AI") and not content.startswith((_PLAN_CHECK_PREFIX, _STEP_WARNING_PREFIX)):
                     display_content = content
                     if "=== PREVIOUS QUERY RESULTS" in content:
                         parts = content.split("=== END PREVIOUS RESULTS ===")
@@ -1521,6 +1645,8 @@ class ReasoningEngine:
                         step_number += 1
                         tool_name = tc.get("name", "unknown")
                         tool_args = tc.get("args", {})
+                        if tc.get("id"):
+                            call_args[tc["id"]] = tool_args
 
                         results["tools_used"].append(tool_name)
                         results["trace"].append(f"Tool: {tool_name} | Args: {tool_args}")
@@ -1542,6 +1668,7 @@ class ReasoningEngine:
                             "thought": thought_text,
                             "action": tool_name,
                             "args": args_summary,
+                            "args_dict": tool_args,   # exact arguments (display; args is a cut-down string)
                             "tool_name": tool_name,
                             "tool_call_id": tc.get("id", "")
                         })
@@ -1601,8 +1728,15 @@ class ReasoningEngine:
                             break
 
                 # Handle new format: {"summary": ..., "full_results": ...}
+                raw_content = msg.content if isinstance(msg.content, str) else ""
                 if "full_results" in obs_data:
                     obs_data = obs_data["full_results"]
+
+                if tool_name in ("run_enrichment_analysis", "run_gsea") and isinstance(obs_data, dict) \
+                        and not obs_data.get("error"):
+                    # last-call fields below are filled as before; this keeps each call as well
+                    self._collect_enrichment_run(results, tool_name, call_args.get(tool_call_id, {}),
+                                                 obs_data, raw_content)
 
                 # Store FULL results based on tool type
                 if tool_name == "get_gene_info":
@@ -1613,35 +1747,15 @@ class ReasoningEngine:
 
                 elif tool_name == "run_enrichment_analysis":
                     results["enrichment"] = obs_data
-                    if obs_data.get("enrichment_results"):
-                        rows = []
-                        for lib, terms in obs_data["enrichment_results"].items():
-                            for term in terms:
-                                rows.append({
-                                    "term": term.get("term", term.get("term_name", "")),
-                                    "library": lib,
-                                    "p_value": term.get("p_value", 1.0),
-                                    "adjusted_p_value": term.get("adjusted_p_value", 1.0),
-                                    "z_score": term.get("z_score", 0.0),
-                                    "combined_score": term.get("combined_score", 0.0),
-                                    "overlap": term.get("overlap", ""),
-                                    "genes": term.get("genes", term.get("overlap_genes", []))
-                                })
-                        if rows:
-                            results["enrichment_df"] = pd.DataFrame(rows)
+                    df = _ora_df(obs_data)
+                    if df is not None:
+                        results["enrichment_df"] = df
 
                 elif tool_name == "run_gsea":
                     results["gsea"] = obs_data
-                    # Same columns as ORA so the existing plots/table work: FDR -> adjusted_p_value,
-                    # leading edge -> genes, leading edge / set size -> overlap; plus NES.
-                    rows = [{"term": t.get("term", ""), "library": lib, "nes": t.get("nes", 0.0),
-                             "direction": t.get("direction", ""), "p_value": t.get("p_value", 1.0),
-                             "adjusted_p_value": t.get("fdr", 1.0),
-                             "overlap": f"{len(t.get('leading_edge', []))}/{t.get('set_size', '')}",
-                             "genes": t.get("leading_edge", [])}
-                            for lib, terms in (obs_data.get("gsea_results") or {}).items() for t in terms]
-                    if rows:
-                        results["gsea_df"] = pd.DataFrame(rows)
+                    df = _gsea_df(obs_data)
+                    if df is not None:
+                        results["gsea_df"] = df
 
                 elif tool_name == "search_literature":
                     if obs_data.get("papers"):
@@ -1651,6 +1765,20 @@ class ReasoningEngine:
                     results["db_results"].append({"paper_annotations": obs_data})
 
         return results
+
+    def _collect_enrichment_run(self, results: Dict, tool_name: str, args: Dict, full: Dict, raw_output: str):
+        """One ORA / GSEA call -> results["enrichment_runs"] (calls with no significant term are kept
+        too, so the user sees that the analysis was run). Same table columns as the last-call df."""
+        df = _gsea_df(full) if tool_name == "run_gsea" else _ora_df(full)
+        run = _enrichment_run_info(tool_name, args, full)
+        same = sum(r["label"] == run["label"] or r["label"].startswith(run["label"] + " #")
+                   for r in results["enrichment_runs"])
+        if same:
+            run["label"] += f" #{same + 1}"
+        run.update({"args": args, "df": df, "full": full, "plot_data": None})
+        if tool_name == "run_gsea":
+            run["plot_data"] = self._gsea_plot_by_output.get(raw_output) or None
+        results["enrichment_runs"].append(run)
 
     def _format_tool_args(self, tool_name: str, args: dict) -> str:
         """Format tool arguments for readable display"""
@@ -1843,6 +1971,7 @@ class ReasoningEngine:
         self.query_id = str(uuid.uuid4())[:8]
         self.envelope = MergedEnvelope(query_id=self.query_id)
         self._gsea_plot_data = {}
+        self._gsea_plot_by_output = {}
 
         if st:
             st.session_state.current_query_id = self.query_id
@@ -1889,6 +2018,9 @@ class ReasoningEngine:
                 self.envelope.gsea_plot_data = self._gsea_plot_data or None
             if result.get("gsea"):
                 self.envelope.full_gsea_results = result["gsea"]
+
+            # Every ORA / GSEA call of this turn (result tabs and report sections)
+            self.envelope.enrichment_runs = result.get("enrichment_runs") or []
 
             # Literature - ALL papers
             if result.get("literature"):
@@ -1957,8 +2089,9 @@ class ReasoningEngine:
         """Run the LangChain/LangGraph ReAct agent with memory context"""
         self._rate_limit_wait()
 
-        # Prepend memory context to query for follow-up support
-        if memory_context:
+        # Prepend memory context to query for follow-up support (legacy path only: the
+        # LangGraph path replays the chat's real message history instead)
+        if memory_context and not (LANGGRAPH_AVAILABLE and self.use_langgraph):
             augmented_query = f"{memory_context}\n\nCURRENT QUESTION: {query}"
         else:
             augmented_query = query
@@ -2000,11 +2133,23 @@ class ReasoningEngine:
         # fresh bounce allowance for this run
         if hasattr(self, "_no_tool_guard_state"):
             self._no_tool_guard_state["bounced"] = False
+            self._no_tool_guard_state["warned"] = False
+        self._step_limit_reached = False
 
         # Build messages - prepend system prompt if using fallback method
         messages = []
         if hasattr(self, '_langgraph_system_prompt'):
             messages.append(SystemMessage(content=self._langgraph_system_prompt))
+        history = getattr(self, "conversation_messages", None)
+        if history is None:
+            history = self.conversation_messages = []
+        n_sum = _compact_history(history)  # tool results of complete 3-turn blocks -> their summaries
+        if n_sum:
+            logger.info(f"memory: {n_sum} earlier tool result(s) replaced by their summaries")
+        messages.extend(history)          # earlier turns of this chat, as they happened
+        turn_start = len(messages)        # index of this turn's question
+        if hasattr(self, "_no_tool_guard_state"):
+            self._no_tool_guard_state["turn_start"] = turn_start
         messages.append(HumanMessage(content=query))
 
         # Stream step-by-step so we can report progress as each node/tool completes.
@@ -2020,36 +2165,65 @@ class ReasoningEngine:
         def pretty(name):
             return PRETTY.get(name, name.replace("_", " ").capitalize())
 
-        for chunk in self.agent_executor.stream(
-                {"messages": messages},
-                # 60, not 30: each tool call costs ~2 graph steps, so 30 capped the run at
-                # ~14 calls. Validation-heavy runs legitimately reach 9-10 calls and were
-                # dying with GraphRecursionError, returning an empty answer. This raises the
-                # ceiling only - it does not encourage more calls.
-                config={"recursion_limit": 60},
-                stream_mode="values",
-        ):
-            result = chunk  # each chunk is the full state; last one is final
-            # report the latest tool activity to the UI, if a callback was provided
-            cb = getattr(self, "_progress_callback", None)
-            if cb:
-                msgs = chunk.get("messages", [])
-                if msgs:
-                    last = msgs[-1]
-                    # a tool just produced output
-                    if type(last).__name__ == "ToolMessage":
-                        tool_name = getattr(last, "name", "tool")
-                        cb(f"✓ {pretty(tool_name)}")
-                    # the model requested tool calls
-                    elif type(last).__name__ == "AIMessage" and getattr(last, "tool_calls", None):
-                        for tc in last.tool_calls:
-                            cb(f"→ {pretty(tc.get('name', 'tool'))}")
+        from langgraph.errors import GraphRecursionError
+        try:
+            for chunk in self.agent_executor.stream(
+                    {"messages": messages},
+                    # 60, not 30: each tool call costs ~2 graph steps, so 30 capped the run at
+                    # ~14 calls. Validation-heavy runs legitimately reach 9-10 calls and were
+                    # dying with GraphRecursionError, returning an empty answer. This raises the
+                    # ceiling only - it does not encourage more calls.
+                    config={"recursion_limit": RECURSION_LIMIT},
+                    stream_mode="values",
+            ):
+                result = chunk  # each chunk is the full state; last one is final
+                # report the latest tool activity to the UI, if a callback was provided
+                cb = getattr(self, "_progress_callback", None)
+                if cb:
+                    msgs = chunk.get("messages", [])
+                    if msgs:
+                        last = msgs[-1]
+                        # a tool just produced output
+                        if type(last).__name__ == "ToolMessage":
+                            tool_name = getattr(last, "name", "tool")
+                            cb(f"✓ {pretty(tool_name)}")
+                        # the model requested tool calls
+                        elif type(last).__name__ == "AIMessage" and getattr(last, "tool_calls", None):
+                            for tc in last.tool_calls:
+                                cb(f"→ {pretty(tc.get('name', 'tool'))}")
+        except GraphRecursionError:
+            # Step limit reached: instead of failing with no answer, ask the model ONCE (no tools)
+            # to answer from what it has gathered. A trailing tool request that never ran is dropped.
+            state_msgs = list((result or {}).get("messages", []) or messages)
+            if (state_msgs and type(state_msgs[-1]).__name__ == "AIMessage"
+                    and getattr(state_msgs[-1], "tool_calls", None)):
+                state_msgs = state_msgs[:-1]
+            logger.warning("step limit reached - asking the model for a final answer from the results so far")
+            final_msg = self.llm.invoke(state_msgs + [HumanMessage(content=(
+                "Give your final answer now, using the results you already have."))])
+            result = {"messages": state_msgs + [final_msg]}
+            self._step_limit_reached = True
 
         response_messages = (result or {}).get("messages", [])
 
+        # Plan check answered "COMPLETE" with no new tool call: the answer given before the
+        # check stays the final answer (the check exchange is not part of the answer).
+        answer_messages = response_messages
+        if (len(response_messages) >= 2
+                and type(response_messages[-1]).__name__ == "AIMessage"
+                and not getattr(response_messages[-1], "tool_calls", None)
+                and type(response_messages[-2]).__name__ == "HumanMessage"
+                and str(response_messages[-2].content).startswith(_PLAN_CHECK_PREFIX)):
+            _c = response_messages[-1].content
+            _t = _c if isinstance(_c, str) else " ".join(
+                blk.get("text", "") if isinstance(blk, dict) else str(blk) for blk in _c
+                if not (isinstance(blk, dict) and blk.get("type") == "thinking"))
+            if _t.strip().upper().startswith("COMPLETE") and len(_t.strip()) < 300:
+                answer_messages = response_messages[:-2]
+
         # Get final output
         final_output = ""
-        for msg in reversed(response_messages):
+        for msg in reversed(answer_messages[turn_start:]):
             if type(msg).__name__ == "AIMessage":
                 if hasattr(msg, 'content') and msg.content:
                     if isinstance(msg.content, str):
@@ -2064,8 +2238,18 @@ class ReasoningEngine:
                         final_output = ' '.join(text_parts) if text_parts else str(msg.content)
                     break
 
-        # Extract FULL results
-        extracted = self._extract_results_from_messages(response_messages)
+        # after the plan check the model sometimes ends its new answer with the "COMPLETE" token
+        if getattr(self, "_no_tool_guard_state", {}).get("bounced"):
+            final_output = re.sub(r"\s*\**COMPLETE\**\.?\s*$", "", final_output)
+
+        # Extract FULL results (this turn only)
+        extracted = self._extract_results_from_messages(response_messages[turn_start:])
+
+        # Keep this turn in the chat history for follow-up questions
+        if final_output and len(answer_messages) > turn_start:
+            history.extend(m for m in answer_messages[turn_start:]
+                           if not (type(m).__name__ == "HumanMessage"
+                                   and str(m.content).startswith(_STEP_WARNING_PREFIX)))
 
         return {
             "output": final_output,
@@ -2078,7 +2262,8 @@ class ReasoningEngine:
             "gsea_df": extracted.get("gsea_df"),
             "literature": extracted.get("literature", []),
             "db_results": extracted.get("db_results", []),
-            "gene_info": extracted.get("gene_info", [])
+            "gene_info": extracted.get("gene_info", []),
+            "enrichment_runs": extracted.get("enrichment_runs", []),
         }
 
     def _run_legacy_agent(self, query: str) -> Dict:

@@ -130,6 +130,7 @@ def get_utility_llm(
         # fully disabled the result summary came back markedly terser. include_thoughts
         # stays False so the reply is plain text rather than content blocks.
         kwargs["thinking_budget"] = CONFIG.get("gemini", {}).get("utility_thinking_budget", 256)
+        kwargs["thinking_level"] = CONFIG.get("gemini", {}).get("utility_thinking_level", "low")
         kwargs["include_thoughts"] = False
         if max_tokens:
             kwargs["max_output_tokens"] = max_tokens
@@ -194,6 +195,14 @@ def _build_google(model: str, api_key: Optional[str], **params: Any):
         "include_thoughts": gemini_config.get("include_thoughts", True),
     }
     kwargs.update(params)
+
+    # Gemini 3 uses thinking_level; a thinking_budget there silently turns thinking off.
+    # Gemini 2.x keeps thinking_budget exactly as before.
+    if str(model).startswith("gemini-3"):
+        kwargs.pop("thinking_budget", None)
+        kwargs.setdefault("thinking_level", gemini_config.get("thinking_level", "medium"))
+    else:
+        kwargs.pop("thinking_level", None)
 
     logger.info(f"Creating Gemini chat model: {model}")
     return ChatGoogleGenerativeAI(**kwargs)

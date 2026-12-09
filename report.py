@@ -26,6 +26,7 @@ TOOL_LABELS = {
     "run_gsea": "Preranked GSEA (gseapy)",
     "search_literature": "Literature search (Europe PMC)",
     "get_paper_annotations": "Paper annotations (Europe PMC)",
+    "view_uploaded_table": "Uploaded table view",
 }
 
 CSS = """
@@ -84,6 +85,7 @@ h3 { font-size:16px; margin:20px 0 8px; }
 .response h2, .response h3 { margin-top:18px; }
 .response table, .response th, .response td { border:1px solid var(--line); }
 .meta { color:var(--muted); font-size:13px; }
+.what { font-size:14px; margin:0 0 10px; }
 
 /* at a glance */
 .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; margin-bottom:30px; }
@@ -186,8 +188,29 @@ def _esc(x) -> str:
     return html.escape("" if x is None else str(x))
 
 
+# LaTeX math in the model's text: $$...$$ / \[...\] (display) and $...$ / \(...\) (inline). Inline $...$
+# follows the usual Markdown-math rule (no space just inside the $ signs, no digit right after the
+# closing $), so amounts like "$5 and $10" are left alone. Math is kept out of the Markdown conversion
+# (which would turn _ and * into emphasis) and rendered in the browser by KaTeX.
+_MATH = re.compile(r"\$\$(.+?)\$\$|\\\[(.+?)\\\]|\\\((.+?)\\\)|(?<![\\$\w])\$(?=[^\s$])([^$\n]*?[^\s$])\$(?![\d$])", re.S)
+KATEX = ('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">'
+         '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>'
+         '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" '
+         'onload="renderMathInElement(document.body, {delimiters: [{left: \'\\\\[\', right: \'\\\\]\', display: true}, '
+         '{left: \'\\\\(\', right: \'\\\\)\', display: false}], throwOnError: false})"></script>')
+
+
 def _md(text: str) -> str:
-    return markdown.markdown(text or "", extensions=["tables", "fenced_code", "sane_lists"])
+    keep = []
+
+    def stash(m):
+        display = m.group(1) is not None or m.group(2) is not None
+        inner = next(g for g in m.groups() if g is not None)
+        keep.append(("\\[" if display else "\\(") + html.escape(inner) + ("\\]" if display else "\\)"))
+        return f"MATHPLACEHOLDER{len(keep) - 1}X"
+
+    out = markdown.markdown(_MATH.sub(stash, text or ""), extensions=["tables", "fenced_code", "sane_lists"])
+    return re.sub(r"MATHPLACEHOLDER(\d+)X", lambda m: keep[int(m.group(1))], out)
 
 
 def _table(df: pd.DataFrame, name: str = "table") -> str:
@@ -310,6 +333,11 @@ def _methods_html(envelope: Dict, tool_defaults: Dict[str, Dict], model: str) ->
             f"gene-set size {_esc(prm.get('min_size', ''))}–{_esc(prm.get('max_size', ''))}, "
             f"FDR ≤ {_esc(prm.get('fdr_threshold', ''))} (Benjamini–Hochberg), seed {_esc(prm.get('seed', ''))}. "
             f"Libraries: {_esc(', '.join(libs))}.</li>")
+    runs = envelope.get("enrichment_runs") or []
+    if len(runs) > 1:
+        facts.append("<li><b>Enrichment analyses in this answer</b> (one report section each):<ol>"
+                     + "".join(f"<li><b>{_esc(r['label'])}</b>: {_esc(r['description'])}</li>" for r in runs)
+                     + "</ol></li>")
     if envelope.get("full_literature_results") or envelope.get("literature"):
         q = envelope.get("literature_query", "")
         facts.append("<li><b>Literature:</b> Europe PMC search" + (f" for <code>{_esc(q)}</code>" if q else "")
@@ -325,9 +353,13 @@ def _methods_html(envelope: Dict, tool_defaults: Dict[str, Dict], model: str) ->
 def build_report_html(content: str, envelope: Dict, query: str = "",
                       figures: Optional[Dict[str, List[Tuple]]] = None,
                       tool_defaults: Optional[Dict[str, Dict]] = None, model: str = "",
-                      created: str = "", logo_b64: str = "") -> str:
-    """figures: {"ora"|"gsea": [(title, figure, customised_in_app, cluster_table_or_None, panel), ...]}
-    panel is one of "term", "cluster", "net"."""
+                      created: str = "", logo_b64: str = "",
+                      sections: Optional[List[Dict]] = None) -> str:
+    """figures: {section id: [(title, figure, customised_in_app, cluster_table_or_None, panel), ...]}
+    panel is one of "term", "cluster", "net".
+    sections: the enrichment result sections, [{sec, title, description, df, kind}], one per ORA / GSEA
+    call when the answer ran several (app.py _result_cards). None = the last ORA ("ora") and the last
+    GSEA ("gsea") as before."""
     envelope = envelope or {}
     figures = figures or {}
     plotly_js_done = False
@@ -365,20 +397,27 @@ def build_report_html(content: str, envelope: Dict, query: str = "",
     papers = envelope.get("full_literature_results") or envelope.get("literature")
     genes = envelope.get("gene_info")
     genes = genes if isinstance(genes, list) else ([genes] if genes else [])
-    dfs = {}
-    for sec, key in (("ora", "enrichment_df"), ("gsea", "gsea_df")):
-        df = envelope.get(key)
-        df = pd.DataFrame(df) if isinstance(df, list) else df
-        if df is not None and not df.empty:
-            dfs[sec] = df
+    if sections is None:
+        sections = []
+        for sec, key, title, kind in (("ora", "enrichment_df", "Over-representation analysis (ORA)", "ORA"),
+                                      ("gsea", "gsea_df", "Gene set enrichment analysis (GSEA)", "GSEA")):
+            df = envelope.get(key)
+            sections.append({"sec": sec, "title": title, "description": "", "df": df, "kind": kind})
+    for s in sections:
+        s["df"] = pd.DataFrame(s["df"]) if isinstance(s.get("df"), list) else s.get("df")
+    shown = [s for s in sections if s["df"] is not None and not s["df"].empty]
 
     # at a glance
     tiles = [(len(calls), "tools run")]
-    if "ora" in dfs:
-        tiles.append((len(dfs["ora"]), "ORA significant terms"))
-    if "gsea" in dfs:
-        g = dfs["gsea"]
-        tiles.append((f"{int((g['nes'] > 0).sum())} ↑ / {int((g['nes'] < 0).sum())} ↓", "GSEA terms (NES)"))
+    if len(sections) > 1 and any(s["sec"] not in ("ora", "gsea") for s in sections):
+        tiles.append((len(sections), "enrichment analyses"))
+    else:
+        for s in shown:
+            if s["kind"] == "GSEA":
+                g = s["df"]
+                tiles.append((f"{int((g['nes'] > 0).sum())} ↑ / {int((g['nes'] < 0).sum())} ↓", "GSEA terms (NES)"))
+            else:
+                tiles.append((len(s["df"]), "ORA significant terms"))
     if papers:
         tiles.append((len(papers), "papers"))
     if genes:
@@ -395,11 +434,14 @@ def build_report_html(content: str, envelope: Dict, query: str = "",
         section("literature", "Literature", f"<p class='meta'>{len(papers)} papers</p>"
                 + _table(_literature_table(papers), "literature"))
 
-    for sec, title in (("ora", "Over-representation analysis (ORA)"), ("gsea", "Gene set enrichment analysis (GSEA)")):
-        if sec not in dfs:
+    for s in sections:
+        sec, title, df = s["sec"], s["title"], s["df"]
+        desc = f"<p class='what'>{_esc(s['description'])}</p>" if s.get("description") else ""
+        if df is None or df.empty:
+            if desc:   # an analysis that ran but returned no significant term is still reported
+                section(sec, title, desc + "<p class='meta'>No significant terms to show for this analysis.</p>")
             continue
-        df = dfs[sec]
-        parts = [f"<p class='meta'>{len(df)} significant terms across {df['library'].nunique()} libraries</p>",
+        parts = [desc, f"<p class='meta'>{len(df)} significant terms across {df['library'].nunique()} libraries</p>",
                  _table(_enrichment_table(df), f"{sec}_results")]
         sub = []
         for panel, label in PANELS:
@@ -430,7 +472,7 @@ def build_report_html(content: str, envelope: Dict, query: str = "",
     logo = f'<img src="data:image/jpeg;base64,{logo_b64}" alt="Enrich.AI logo">' if logo_b64 else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Enrich.AI report</title><style>{CSS}</style></head>
+<title>Enrich.AI report</title><style>{CSS}</style>{KATEX}</head>
 <body id="top">
 <header class="hero"><div class="hero-in">{logo}<div>
 <div class="wordmark">Enrich.AI</div>

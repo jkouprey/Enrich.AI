@@ -19,6 +19,100 @@ from llm_factory import complete_text
 logger = logging.getLogger(__name__)
 
 
+# -------------------- Cluster keywords (as simplifyEnrichment) --------------------
+# Follows simplifyEnrichment R/keywords.R (make_term_document_matrix, keyword_enrichment) and
+# R/word_cloud.R (anno_word_cloud_from_GO): stat="pvalue" -> mode "enrichment", stat="count" -> "frequency".
+
+# tm::stopwords("english"), the list the package removes
+_TM_STOPWORDS = (
+    "i me my myself we our ours ourselves you your yours yourself yourselves he him his himself she her hers "
+    "herself it its itself they them their theirs themselves what which who whom this that these those am is are "
+    "was were be been being have has had having do does did doing would should could ought i'm you're he's she's "
+    "it's we're they're i've you've we've they've i'd you'd he'd she'd we'd they'd i'll you'll he'll she'll we'll "
+    "they'll isn't aren't wasn't weren't hasn't haven't hadn't doesn't don't didn't won't wouldn't shan't "
+    "shouldn't can't cannot couldn't mustn't let's that's who's what's here's there's when's where's why's how's "
+    "a an the and but if or because as until while of at by for with about against between into through during "
+    "before after above below to from up down in out on off over under again further then once here there when "
+    "where why how all any both each few more most other some such no nor not only own same so than too very").split()
+GO_EXCLUDE_WORDS = {"via", "protein", "factor", "side", "type", "specific", "regulation", "process"}
+KEYWORD_DEFAULTS = {"mode": "enrichment", "max_words": 10, "min_term": 2, "min_bg": 5, "pvalue": 0.05}
+
+# IDs Enrichr appends to term names: "(GO:0006954)", "CL:0000236", "R-HSA-449147", "WP4478"
+_TERM_ID = re.compile(r"\(?\b[A-Za-z]+:\d+\)?|\bR-[A-Z]{3}-\d+\b|\bWP\d+\b")
+_STOP_RE = re.compile(r"\b(?:" + "|".join(sorted(map(re.escape, _TM_STOPWORDS), reverse=True)) + r")\b")
+_BG_TOKENS: Dict[str, Dict[str, frozenset]] = {}     # library -> {term name: its words}, one download each
+
+
+def tokenize_term(term: str) -> List[str]:
+    """Words of a term name, cleaned in the package's order: IDs removed, lower case, numbers removed,
+    stopwords removed, punctuation replaced by a space (deviation: tm deletes it, which merges hyphenated
+    words, "Toll-like" -> "tolllike"), split on white space, the package's exclude words removed, words
+    shorter than 2 letters dropped."""
+    t = _TERM_ID.sub(" ", str(term)).lower()
+    t = re.sub(r"\d+", "", t)
+    t = _STOP_RE.sub("", t)
+    t = re.sub(r"[^\w\s]|_", " ", t)   # split on punctuation (tm deletes it: "toll-like" -> "tolllike")
+    return [w for w in t.split() if len(w) >= 2 and w not in GO_EXCLUDE_WORDS]
+
+
+def _library_term_words(library: str) -> Optional[Dict[str, frozenset]]:
+    """Words of every term of an Enrichr library (the background), downloaded once per library."""
+    if library not in _BG_TOKENS:
+        try:
+            from tools import _get_library_gmt_cache          # cached Enrichr library download
+            names = list(_get_library_gmt_cache(library).keys())
+        except Exception as e:
+            logger.warning(f"keyword background: {library} not available ({e})")
+            names = []
+        if not names:
+            return None                                       # not cached: retried next time
+        _BG_TOKENS[library] = {n: frozenset(tokenize_term(n)) for n in names}
+    return _BG_TOKENS[library]
+
+
+def cluster_keywords(terms: List[str], libraries=(), keyword_params: Optional[Dict] = None):
+    """Keywords of one cluster of terms -> (words [(word, value)], p-values {word: p} or {}, note).
+    enrichment: one-sided Fisher test per word, terms as units (in cluster / not x contains word / not),
+                background = all terms of the libraries used; keep p <= pvalue, >= min_term cluster terms,
+                >= min_bg background terms; value = -log10(p).
+    frequency:  word count in the cluster's terms; keep words in >= min_term terms; value = count.
+    No word passes -> the most frequent words, so a panel is never empty."""
+    from collections import Counter
+    kw = {**KEYWORD_DEFAULTS, **(keyword_params or {})}
+    docs = [tokenize_term(t) for t in terms]
+    n_docs = Counter(w for d in docs for w in set(d))
+    note, pvals, words = "", {}, []
+    mode = kw["mode"]
+    if mode == "enrichment":
+        bg = {}
+        for lib in dict.fromkeys(libraries or []):
+            bg.update(_library_term_words(lib) or {})
+        if not bg:
+            mode, note = "frequency", ("Keyword enrichment needs the libraries' term lists, which could not "
+                                       "be downloaded; keywords are shown by frequency.")
+        else:
+            from scipy.stats import fisher_exact
+            extra = [frozenset(d) for t, d in zip(terms, docs) if t not in bg]   # cluster terms are in the background
+            n_bg_total, n_in = len(bg) + len(extra), len(terms)
+            for w, s11 in n_docs.items():
+                if s11 < kw["min_term"]:
+                    continue
+                n_bg = sum(w in s for s in bg.values()) + sum(w in s for s in extra)
+                if n_bg < kw["min_bg"]:
+                    continue
+                s21 = n_bg - s11
+                p = fisher_exact([[s11, n_in - s11], [s21, n_bg_total - n_in - s21]], alternative="greater")[1]
+                if p <= kw["pvalue"]:
+                    pvals[w] = p
+            words = [(w, float(-np.log10(max(p, 1e-300)))) for w, p in sorted(pvals.items(), key=lambda x: x[1])]
+    if mode == "frequency":
+        count = Counter(w for d in docs for w in d)
+        words = sorted(((w, c) for w, c in count.items() if n_docs[w] >= kw["min_term"]), key=lambda x: -x[1])
+    if not words:                                             # e.g. clusters of 1-2 terms
+        words = Counter(w for d in docs for w in d).most_common()
+    return words[:kw["max_words"]], pvals, note
+
+
 # -------------------- PDF Export Utility --------------------
 
 def export_figure_to_pdf(fig: go.Figure, filename: str = "plot.pdf", width: int = 1200, height: int = 800) -> Optional[
@@ -202,29 +296,29 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
 
         return sim_matrix, terms, df_top
 
-    def _extract_keywords(self, terms: List[str], n_keywords: int = 10) -> List[Tuple[str, int]]:
-        """Extract most frequent keywords from term names"""
-        stopwords = {
-            'of', 'the', 'to', 'in', 'and', 'a', 'an', 'by', 'for', 'with', 'from',
-            'on', 'at', 'as', 'is', 'are', 'or', 'via', 'go', 'kegg', 'process',
-            'pathway', 'activity', 'positive', 'negative', 'regulation', 'involved',
-            'term', 'terms', 'bp', 'mf', 'cc', 'homo', 'sapiens', 'human'
-        }
+    keyword_note = ""   # set when enrichment mode had to fall back to frequency (shown under the plot)
 
-        word_freq = {}
-        for term in terms:
-            words = re.sub(r'[^\w\s]', ' ', term.lower()).split()
-            for word in words:
-                if len(word) > 2 and word not in stopwords and not word.isdigit():
-                    word_freq[word] = word_freq.get(word, 0) + 1
+    @staticmethod
+    def _libraries(df: pd.DataFrame) -> List[str]:
+        return list(df["library"].dropna().unique()) if "library" in df.columns else []
 
-        sorted_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)
-        return sorted_words[:n_keywords]
+    def _cluster_keywords(self, terms: List[str], df: pd.DataFrame,
+                          keyword_params: Optional[Dict] = None) -> List[Tuple[str, float]]:
+        """Keywords of one cluster (cluster_keywords), background = the libraries in df."""
+        words, _, note = cluster_keywords(terms, self._libraries(df), keyword_params)
+        if note:
+            self.keyword_note = note
+        return words
+
+    def _cluster_name(self, terms: List[str], df: pd.DataFrame, keyword_params: Optional[Dict] = None,
+                      fallback: str = "") -> str:
+        """The cluster label in every plot and in the report's cluster table: the top 2 keywords."""
+        return " / ".join(w.title() for w, _ in self._cluster_keywords(terms, df, keyword_params)[:2]) or fallback
 
 
     def render_dendrogram(self, df: pd.DataFrame, n_terms: int = 25, method: str = "average",
                           font_size: int = 10, tree_scale: float = 0.3,
-                          dot_size: int = 12) -> go.Figure:
+                          dot_size: int = 12, keyword_params: Optional[Dict] = None) -> go.Figure:
         """
         Hierarchical Clustering Dendrogram with AUTOMATIC cluster detection.
 
@@ -440,8 +534,7 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
 
             # Extract keywords for cluster name
             cluster_terms = [terms_ordered[i] for i in seg['indices']]
-            keywords = self._extract_keywords(cluster_terms, 3)
-            name = ' / '.join([w[0].title() for w in keywords[:2]]) if keywords else f"Cluster {c}"
+            name = self._cluster_name(cluster_terms, df, keyword_params, f"Cluster {c}")
 
             # Vertical line marking cluster extent
             fig.add_shape(
@@ -539,7 +632,8 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
 
     def render_dendrogram_with_clusters(self, df: pd.DataFrame, n_terms: int = 25, method: str = "average",
                                         font_size: int = 10, tree_scale: float = 0.3,
-                                        dot_size: int = 12) -> Tuple[Optional[go.Figure], Dict, Dict]:
+                                        dot_size: int = 12,
+                                        keyword_params: Optional[Dict] = None) -> Tuple[Optional[go.Figure], Dict, Dict]:
         """
         Wrapper that returns both figure and cluster data for expanders.
         Clusters are automatically detected from hierarchical structure.
@@ -595,16 +689,12 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
             term_list = [terms_ordered[i] for i in info['indices']]
             cluster_term_data[c] = term_list
 
-            # Generate descriptive name for cluster
-            keywords = self._extract_keywords(term_list, n_keywords=3)
-            if keywords:
-                cluster_names[c] = " / ".join([kw[0].title() for kw in keywords[:2]])
-            else:
-                cluster_names[c] = f"Cluster {c}"
+            cluster_names[c] = self._cluster_name(term_list, df, keyword_params, f"Cluster {c}")
 
         # Render the figure using the main method
         fig = self.render_dendrogram(df, n_terms=n_terms, method=method,
-                                     font_size=font_size, tree_scale=tree_scale, dot_size=dot_size)
+                                     font_size=font_size, tree_scale=tree_scale, dot_size=dot_size,
+                                     keyword_params=keyword_params)
 
         return fig, cluster_term_data, cluster_names
 
@@ -845,7 +935,7 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
         if not words:
             return []
         fmax, fmin = words[0][1], words[-1][1]
-        spans = [(f - fmin) / max(1, fmax - fmin) for _, f in words]
+        spans = [(f - fmin) / ((fmax - fmin) or 1) for _, f in words]
         usable_w, usable_h = box_w_px * pad, box_h_px * pad
         pool = list(zip([w for w, _ in words], spans))
 
@@ -890,8 +980,9 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
                                    width: int = 1200, height: int = 650,
                                    word_font_size: int = 12,
                                    heatmap_palette: str = "Reds",
-                                   max_words: int = 12,
-                                   lock_view: bool = True) -> Optional[go.Figure]:
+                                   max_words: int = 10,
+                                   lock_view: bool = True,
+                                   keyword_params: Optional[Dict] = None) -> Optional[go.Figure]:
         """
         Similarity Clusters (SimplifyEnrichment style) on ONE shared coordinate system.
 
@@ -1001,11 +1092,8 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
                           fillcolor=f'rgba({r},{g},{b},0.10)',
                           line=dict(color=color, width=1.4))
 
-            freq = {}
-            for term in [terms_ord[i] for i in range(s, e + 1)]:
-                for w in self._tokenize_term(term):
-                    freq[w] = freq.get(w, 0) + 1
-            words = sorted(freq.items(), key=lambda kv: -kv[1])[:max_words]
+            words = self._cluster_keywords([terms_ord[i] for i in range(s, e + 1)], df_top,
+                                           {"max_words": max_words, **(keyword_params or {})})
 
             for fx, fy, word, fpx, span in self._sim_pack_words(
                     words, (BOX1 - BOX0) * px_x, (by1 - by0) * px_y, word_font_size):
@@ -1062,7 +1150,8 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
     def render_similarity_clusters_with_data(self, df: pd.DataFrame, n_terms: int = 50, n_clusters: int = 8,
                                              width: int = 1100, height: int = 900,
                                              word_font_size: int = 12,
-                                             heatmap_palette: str = "Reds") -> Tuple[Optional[go.Figure], Dict]:
+                                             heatmap_palette: str = "Reds",
+                                             keyword_params: Optional[Dict] = None) -> Tuple[Optional[go.Figure], Dict]:
         """
         Wrapper that returns both figure and cluster data for expanders.
 
@@ -1103,36 +1192,14 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
 
         # Generate descriptive names for each cluster
         for c, term_list in cluster_term_data.items():
-            keywords = self._extract_keywords(term_list, n_keywords=3)
-            if keywords:
-                cluster_names[c] = " / ".join([kw[0].title() for kw in keywords[:2]])
-            else:
-                cluster_names[c] = f"Cluster {c}"
+            cluster_names[c] = self._cluster_name(term_list, df_top, keyword_params, f"Cluster {c}")
 
         # Render the figure with heatmap_palette
         fig = self.render_similarity_clusters(df, n_terms=n_terms, n_clusters=n_clusters,
                                               width=width, height=height, word_font_size=word_font_size,
-                                              heatmap_palette=heatmap_palette)
+                                              heatmap_palette=heatmap_palette, keyword_params=keyword_params)
 
         return fig, cluster_term_data, cluster_names
-
-    def _tokenize_term(self, term: str) -> List[str]:
-        """Tokenize a GO/pathway term into meaningful words"""
-        import re
-        # Remove GO IDs, parenthetical notes, etc.
-        term = re.sub(r'\(GO:\d+\)', '', term)
-        term = re.sub(r'GO:\d+', '', term)
-        term = re.sub(r'\([^)]*\)', '', term)
-
-        # Split and clean
-        words = re.split(r'[\s,_\-/]+', term.lower())
-
-        # Filter out stop words and short words
-        stop_words = {'of', 'the', 'and', 'or', 'in', 'to', 'by', 'a', 'an', 'is', 'are',
-                      'with', 'from', 'for', 'on', 'at', 'as', 'via', 'into', 'etc',
-                      'process', 'regulation', 'positive', 'negative', 'activity', 'involved'}
-
-        return [w for w in words if w and len(w) > 2 and w not in stop_words]
 
     # ========================================================================
     # FIXED CNETPLOT - Black letters, triangles for clusters, grouped colors
@@ -1141,7 +1208,7 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
 
     def render_cnetplot(self, df: pd.DataFrame, n_terms: int = 25, n_clusters: int = 5,
                         show_genes: bool = True, max_genes: int = 50, font_size: int = 10,
-                        show_labels: bool = True) -> go.Figure:
+                        show_labels: bool = True, keyword_params: Optional[Dict] = None) -> go.Figure:
         """
         FIXED Concept Network Plot:
         - All black letters
@@ -1182,8 +1249,8 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
         # Limit genes per cluster based on max_genes
         genes_per_cluster = max(1, max_genes // max(len(cluster_info), 1))
         for c in cluster_info:
-            keywords = self._extract_keywords(cluster_info[c]['terms'], 3)
-            cluster_info[c]['name'] = ' '.join([w for w, _ in keywords]) if keywords else f"Cluster {c}"
+            cluster_info[c]['name'] = self._cluster_name(cluster_info[c]['terms'], df_top, keyword_params,
+                                                         f"Cluster {c}")
             cluster_info[c]['top_genes'] = list(cluster_info[c]['all_genes'])[:genes_per_cluster]
 
         # Create network
@@ -1367,7 +1434,8 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
 
     def render_cnetplot_with_clusters(self, df: pd.DataFrame, n_terms: int = 25, n_clusters: int = 5,
                                       max_genes: int = 50, font_size: int = 10,
-                                      show_labels: bool = True) -> Tuple[Optional[go.Figure], Dict]:
+                                      show_labels: bool = True,
+                                      keyword_params: Optional[Dict] = None) -> Tuple[Optional[go.Figure], Dict]:
         """
         Wrapper that returns both figure and cluster data for expanders.
         """
@@ -1395,15 +1463,12 @@ Provide 2-3 sentences explaining what this plot reveals about this specific data
 
         # Generate descriptive names for each cluster
         for c, term_list in cluster_term_data.items():
-            keywords = self._extract_keywords(term_list, n_keywords=3)
-            if keywords:
-                cluster_names[c] = ' '.join([w for w, _ in keywords])  # as on the plot
-            else:
-                cluster_names[c] = f"Cluster {c}"
+            cluster_names[c] = self._cluster_name(term_list, df_top, keyword_params, f"Cluster {c}")  # as on the plot
 
         # Render the figure
         fig = self.render_cnetplot(df, n_terms=n_terms, n_clusters=n_clusters, show_genes=True,
-                                   max_genes=max_genes, font_size=font_size, show_labels=show_labels)
+                                   max_genes=max_genes, font_size=font_size, show_labels=show_labels,
+                                   keyword_params=keyword_params)
 
         return fig, cluster_term_data, cluster_names
 

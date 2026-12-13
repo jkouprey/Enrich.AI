@@ -1,0 +1,106 @@
+paper: 5
+citation: Guirao-Abad et al., Nature Communications 2026. Pulmonary fibroblast activation during Aspergillus fumigatus infection
+  enhances lung defense via immunomodulation and tissue remodeling.
+doi: 10.1038/s41467-026-71027-5
+organism: mouse
+tissue_cell: 'Lung stromal fibroblasts sorted (CD31-/EpCAM-/CD45-) on day 7: A. fumigatus-induced PostnLin (tdTomato+) fibroblasts
+  vs resident Pdgfra-GFP+ fibroblasts from saline (mock)-inoculated mice'
+data_type: bulk RNA-seq
+comparison: A. fumigatus-induced PostnLin fibroblasts vs resident Pdgfra-GFP fibroblasts from mock (saline) mice; positive
+  log2FC = higher in A. fumigatus-induced PostnLin fibroblasts
+input:
+  file: input/paper5/41467_2026_71027_MOESM3_ESM.xlsx
+  sheet: Sheet1 (Supplementary Data 1; header row 6)
+  columns: {gene: Name, log2FC: Log2 fold change, padj: Bonferroni}
+  n_genes: 1037
+  selection: Bonferroni-adjusted P <= 0.05 and fold change > 1.5 (CLC Genomics Workbench); 552 up / 485 down
+themes:
+- id: T1
+  theme: Upregulation of an ECM-remodeling / fibrotic fibroblast-activation program in the induced fibroblasts (collagens
+    and matricellular / matrix genes such as Postn, Cthrc1, Grem1, Ibsp, Spp1, Ltbp2, Tnc, Igfbp2; GO extracellular matrix
+    organization)
+  direction: up
+  key_genes: [Postn, Grem1, Cthrc1, Ibsp, Col1a1, Col1a2, Col5a1, Spp1, Ltbp2, Tnc, Igfbp2]
+  quotes:
+  - {text: Among the top upregulated DEGs were those involved in fibroblast activation and fibrosis (selected genes are highlighted
+      in Fig. 5D)., location: 'Results, section ''PostnLin cells express a unique transcriptional profile of matrix modification
+      compared to resident pulmonary fibroblasts''; Fig. 5D'}
+  - {text: 'Additional DEGs previously reported to be associated with fibrotic fibroblast activity included Myh11, Tagln,
+      Tpm2, Acta2, Des, Col1a1, Col1a2, Col5a1, Spp1, Ltbp2, Tnc and Igfbp2', location: 'Results, same section; Fig. 5D'}
+  - {text: These results suggest that rewiring of fibroblast gene expression to modify the ECM is central to confronting an
+      infectious threat, location: 'Results, same section'}
+  - {text: Transcriptomic analysis of tdTomato+ cells by bulk RNA-seq revealed a fibrotic profile typically associated with
+      activated fibroblasts and myofibroblasts, location: Discussion; Fig. 5}
+  - {text: 'Cthrc1 (collagen triple helix repeat containing 1), a secreted ECM component implicated as the major effector
+      of fibrotic processes in the injured lung', location: 'Results, same section; Fig. 5D'}
+- id: T2
+  theme: Upregulation of a myofibroblast / contractile (smooth-muscle actin-myosin) gene set marking activated fibroblasts
+    (Acta2, Actg2, Myh11, Tagln, Tpm2, Des, Lrrc15)
+  direction: up
+  key_genes: [Acta2, Actg2, Myh11, Tagln, Tpm2, Des, Lrrc15]
+  quotes:
+  - {text: 'Actg2 (actin gamma 2), linked to fibroblast activation in the lung', location: 'Results, section ''PostnLin cells
+      express a unique transcriptional profile of matrix modification compared to resident pulmonary fibroblasts''; Fig. 5D'}
+  - {text: 'Lrrc15 (leucine-rich repeat containing 15), associated with myofibroblast populations', location: 'Results, same
+      section; Fig. 5D'}
+  - {text: Transcriptomic analysis of tdTomato+ cells by bulk RNA-seq revealed a fibrotic profile typically associated with
+      activated fibroblasts and myofibroblasts, location: Discussion; Fig. 5}
+- id: T3
+  theme: Tissue-remodeling GO programs (ECM organization, cell adhesion, angiogenesis) are enriched among both up- and downregulated
+    genes, i.e. a remodeling activity distinct from that of resident fibroblasts
+  direction: both
+  key_genes: []
+  quotes:
+  - {text: 'Genes involved in ECM organization, cell adhesion, and angiogenesis were among the top 10 enriched Gene Ontology
+      (GO) terms in both the upregulated and downregulated categories (Fig. 5B-C; Data S2 and S3), demonstrating that the
+      tissue remodeling activity of PostnLin fibroblasts is distinct from that of resident pulmonary fibroblasts.', location: 'Results,
+      section ''PostnLin cells express a unique transcriptional profile of matrix modification compared to resident pulmonary
+      fibroblasts''; Fig. 5B-C'}
+  - {text: 'Top 10 A. fumigatusdependent GO Terms for significantly (B) upregulated and (C) downregulated genes, ranked by
+      P-value and fold enrichment. Matrix remodeling terms are', location: Fig. 5 legend}
+- id: T4
+  theme: Downregulation of resident (quiescent) pulmonary fibroblast markers (Tcf21, Scube2, Pdgfra), i.e. a shift away from
+    the resident fibroblast identity
+  direction: down
+  key_genes: [Tcf21, Scube2]
+  quotes:
+  - {text: Several of the genes that were downregulated in response to A. fumigatus represent markers of resident pulmonary
+      fibroblasts, location: 'Results, section ''PostnLin cells express a unique transcriptional profile of matrix modification
+      compared to resident pulmonary fibroblasts''; Fig. 5D'}
+  - {text: suggesting that pathogen exposure induces a shift away from the gene signature of resident fibroblasts, location: 'Results,
+      same section; Fig. 5D'}
+excluded_conclusions:
+- {conclusion: Collagen fibers accumulate within A. fumigatus-induced inflammatory foci, reason: 'from histology (Masson''s
+    trichrome, Fig. 1); the bulk RNA-seq is only said to be consistent with it'}
+- {conclusion: 'A. fumigatus induces PostnLin fibroblasts, mostly alveolar, Pdgfra+/Myh11+ subsets, not endothelial/epithelial/hematopoietic/pericyte',
+  reason: 'from lineage tracing, immunohistochemistry and flow cytometry (Figs. 2-4)'}
+- {conclusion: 'Ablation of PostnLin cells accelerates IPA mortality with hemorrhage, angioinvasion and excess immune (macrophage,
+    neutrophil, DC, NK) infiltration', reason: 'from DTA ablation phenotype, histology, qPCR fungal burden and flow cytometry
+    (Fig. 6)'}
+- {conclusion: 'Emergent fibroblast clusters with immunomodulatory features: pro-inflammatory cytokines/chemokines, cytokine
+    receptors and pattern-recognition receptors (Ptx3, Tlr2, Tlr4); collagen-synthesis enzymes (P4ha2/3, Plod2, Lox, Loxl1/2),
+    elastin and fibrillin', reason: 'from scRNA-seq of stromal cells on days 1 and 7 (Fig. 7, Data S4), not the bulk PostnLin
+    vs resident list; the authors state immune functions were NOT enriched in the bulk RNA-seq'}
+- {conclusion: 'Human pulmonary fibroblasts upregulate TLR4, CXCL1, CXCL2 and IL6 upon A. fumigatus exposure', reason: 'from
+    qPCR of a human fibroblast line in vitro (Fig. 7G, S10)'}
+secondary_evidence:
+  source: Fig. 5B-C (top 10 GO terms up / down); Data S2 and S3 (not downloaded); DAVID, FDR <= 0.01
+  top_terms: ['extracellular matrix organization (GO:0030198)', cell adhesion, angiogenesis, signaling pathways, metabolism,
+    gene expression, cell differentiation, proliferation]
+notes: 'Quotes are copied from the cp1252 text extraction, in which Greek letters are dropped (e.g. ''Pdgfra'' appears as
+  ''Pdgfr''); quotes were chosen to avoid such spans where possible. The authors explicitly say ''immunological functions
+  for fibroblasts were not enriched among the top GO terms in the bulk RNA-seq analysis'', so immune/inflammatory themes are
+  NOT part of this gold standard even though some chemokine genes (e.g. Cxcl9, Cxcl5, Il1rl1) are in the up list. Pdgfra is
+  named as downregulated in the text/Fig. 5D but is not present in the 1,037-gene supplementary list (key gene for T4 still
+  listed as named by authors). T1 and T2 split the authors'' single ''fibroblast activation and fibrosis'' paragraph into
+  matrix vs contractile/myofibroblast genes; a tool that reports either should be credited for the respective theme. Note
+  the contrast confounds activation state with lineage/sorting (PostnLin from infected vs Pdgfra-GFP from mock mice).
+
+
+  Review edit (2026-11-10): dropped former T5 (''Downregulated genes are enriched for signaling pathways, metabolism, gene
+  expression, cell...''): too broad to score (downregulated genes in signalling, metabolism, gene expression, differentiation,
+  proliferation).
+
+
+  Review edit (2026-11-10): removed Pdgfra from key_genes: named as down (Fig. 5D) but not in Supplementary Data 1 (counts
+  552 / 485 match the paper); Tcf21 and Scube2 are present and down. The tool only sees the list.'

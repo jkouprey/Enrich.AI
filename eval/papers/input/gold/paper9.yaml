@@ -1,0 +1,75 @@
+paper: 9
+citation: "Moreno-Justicia et al., Nature Communications 2025. Human skeletal muscle fiber heterogeneity beyond myosin heavy chains."
+doi: "10.1038/s41467-025-56896-6"
+organism: human
+tissue_cell: "Single skeletal muscle fibers (manually isolated from muscle biopsies) of TNNT1-nemaline myopathy patients (n = 3) and healthy controls (n = 3)"
+data_type: "proteomics"
+comparison: "TNNT1-nemaline myopathy vs healthy control single-fiber proteome (limma); positive LogFC_TNNT1_vs_control = higher abundance in TNNT1-nemaline myopathy fibers"
+input:
+  file: "input/paper9/41467_2025_56896_MOESM23_ESM.xlsx"
+  sheet: "first sheet (header row 2)"
+  columns: {gene: "Genes", log2FC: "LogFC_TNNT1_vs_control", padj: "adj.P.Val_TNNT1_vs_control"}
+  n_genes: 552
+  selection: "rows with signifficant_TNNT1_vs_control != \"not signifficant\" (Xiao significance score < 0.05, combining fold change and limma significance); 203 up / 349 down"
+themes:
+  - id: T1
+    theme: "Coordinated down-regulation of mitochondrial / oxidative-metabolism proteins in TNNT1-nemaline myopathy fibers, i.e. a shift to a less oxidative proteome that is uncoupled from MYH-based fiber type"
+    direction: down
+    key_genes: []
+    quotes:
+      - text: "Gene set enrichment analysis identified the coordinated reduction of mitochondrial proteins (Figs. 6H-I, Supplementary Dataset 22)."
+        location: "Results, section 'Nemaline myopathies induce a shift towards faster, less oxidative skeletal muscle fibers'; Fig. 6H-I"
+      - text: "both nemaline myopathies uncouple the MYH-based fiber type from skeletal muscle fiber metabolism, shifting towards a faster, less oxidative muscle proteome."
+        location: "Results, end of section 'Nemaline myopathies induce a shift towards faster, less oxidative skeletal muscle fibers'"
+      - text: "we also identified oxidative and extracellular remodeling, which is uncoupled from this MYHbased fiber type switch."
+        location: "Discussion"
+  - id: T2
+    theme: "Up-regulation of immune system process proteins in TNNT1-nemaline myopathy fibers"
+    direction: up
+    key_genes: []
+    quotes:
+      - text: "Enrichment analysis also identified the up-regulation of immune system process in both ACTA1- and TNNT1-nemaline myopathies, as well as cell adhesion in TNNT1-nemaline myopathy (Fig. 6H)."
+        location: "Results, section 'Nemaline myopathies induce a shift towards faster, less oxidative skeletal muscle fibers'; Fig. 6H"
+  - id: T3
+    theme: "Up-regulation of extracellular matrix / cell adhesion proteins, including pro-fibrotic MFAP4, indicating extracellular (fibrotic) remodeling in TNNT1-nemaline myopathy"
+    direction: up
+    key_genes: [MFAP4]
+    quotes:
+      - text: "Enrichment analysis also identified the up-regulation of immune system process in both ACTA1- and TNNT1-nemaline myopathies, as well as cell adhesion in TNNT1-nemaline myopathy (Fig. 6H)."
+        location: "Results, section 'Nemaline myopathies induce a shift towards faster, less oxidative skeletal muscle fibers'; Fig. 6H"
+      - text: "The enrichment of these extracellular terms, was reflected by extracellular matrix proteins driving the PCA in the negative direction in both PC1 and PC2, i.e., towards the most affected fibers (Fig. 6J)."
+        location: "Results, same section; Fig. 6J"
+      - text: "MFAP4, a pro-fibrotic protein, was one of the most up-regulated proteins in TNNT1-nemaline myopathy whilst unchanged in ACTA1-nemaline myopathy."
+        location: "Results, same section; Supplementary Fig. 11A"
+  - id: T4
+    theme: "Up-regulation of annexins and S100A11 (sarcolemma membrane-repair machinery), interpreted as a reparative response to myofibril damage in atrophying fibers"
+    direction: up
+    key_genes: [ANXA1, ANXA2, ANXA5, S100A11]
+    quotes:
+      - text: "Both patient groups overexpressed extracellular proteins involved in immune response and the sarcolemma repair machinery, such as annexins (ANXA1, ANXA2, ANXA5)"
+        location: "Results, section 'Nemaline myopathies induce a shift towards faster, less oxidative skeletal muscle fibers'; Supplementary Fig. 12B-C"
+      - text: "Therefore, an up-regulation of this process in both patient groups suggests a reparative response to damage caused by myofibril instability."
+        location: "Results, same section"
+      - text: "Overall, the upregulation of annexins in muscle fibers from nemaline myopathy patients may represent a cellular response to rescue severely atrophying fibers."
+        location: "Discussion"
+excluded_conclusions:
+  - conclusion: "Healthy myofiber heterogeneity: type 2X fibers are not distinct; metabolic, ribosomal and cell-junction proteins drive variation beyond MYH isoforms"
+    reason: "from the 1000-fiber transcriptome/proteome studies of healthy participants, not the TNNT1 vs control contrast"
+  - conclusion: "Divergent MYH-based fiber type shifts (type 1 predominance in ACTA1-NM, fast predominance / reduced MYH7 in TNNT1-NM)"
+    reason: "from MYH-based fiber typing and immunohistochemistry (Fig. 6A-B, Supplementary Fig. 11A); MYH7 is not among the 552 significant proteins"
+  - conclusion: "Nemaline myopathy fibers shift towards the healthy fast-fiber proteome along PC2"
+    reason: "from projection of whole proteomes onto the 1000-fiber PCA (Fig. 6D), not from the differential list"
+  - conclusion: "Mitochondrial reduction is independent of MYH-based fiber type (type 1 and type 2A analyses)"
+    reason: "from fiber-type-stratified contrasts (Supplementary Dataset 23), not the whole TNNT1 vs control list"
+  - conclusion: "TNNT1-NM is the more severe form, with greater mitochondrial loss and immune increase than ACTA1-NM"
+    reason: "from the direct ACTA1 vs TNNT1 contrast and atrophy imaging"
+  - conclusion: "ACTA1-specific changes (RPS17 down, fast troponins down, microprotein LINC01798 up) and microproteins regulated only in type 1 fibers"
+    reason: "other contrast (ACTA1 vs control) or fiber-type-stratified analyses"
+  - conclusion: "Bulk muscle proteomics recapitulates the single-fiber findings"
+    reason: "from a separate bulk proteome dataset (Supplementary Fig. 13)"
+  - conclusion: "Fiber atrophy/hypotrophy in nemaline myopathy"
+    reason: "from microscopy (Fig. 6A)"
+secondary_evidence:
+  source: "Fig. 6H (clusterProfiler enrichment of significantly different proteins) and Fig. 6I-J; Supplementary Dataset 22 (not downloaded)"
+  top_terms: ["mitochondria (reduced)", "immune system process (up)", "cell adhesion (up, TNNT1)", "extracellular matrix"]
+notes: "Most of the paper concerns healthy fiber heterogeneity, which is excluded. Only the TNNT1-NM vs control list (552 proteins, 203 up / 349 down) is scored. Immune and ECM/cell adhesion are kept as separate themes because the authors name them as distinct enrichment results, though both come from the same sentence; a judge may accept a combined 'immune/ECM up' interpretation as covering both. Annexin and S100A11 statements are made for both patient groups; ANXA1/2/5 and S100A11 are all up (log2FC ~1.6-2.0) in the TNNT1 list. MFAP4 (log2FC ~3.2) and LUM, OGN, BGN, COL1A2, COL3A1 are among the top up proteins, consistent with T3. SKIC8 is noted by the authors as down only in TNNT1-NM (minor, not a theme); TNNT1 itself is down in the list. Authors name no individual mitochondrial proteins, though the most down-regulated include COX7A1, CKMT2, UQCRC1/2, NDUFA4, SDHB, MT-CO2. The 'faster' part of 'faster, less oxidative' comes from the PCA projection and is not scored."

@@ -1,0 +1,114 @@
+paper: 4
+citation: Tan et al., eLife 2024 (13:RP94288; Version of Record 2025). A novel mouse model for LAMA2-related muscular dystrophy
+  with analysis of molecular pathogenesis and clinical phenotype.
+doi: 10.7554/eLife.94288
+organism: mouse
+tissue_cell: Biceps femoris skeletal muscle at P14
+data_type: bulk RNA-seq
+comparison: dyH/dyH Lama2 knockout (exon 3 deletion; laminin alpha2-deficient) vs wild-type muscle; positive logFC = higher
+  in KO
+input:
+  file: input/paper4/elife-94288-supp2-v1.xlsx
+  sheet: first sheet (all rows)
+  columns: {gene: symbol, log2FC: logFC, padj: adj.Pvalue}
+  n_genes: 2020
+  selection: DESeq2; raw p < 0.05 and |log2FC| >= 1 (at least twofold); 1136 up / 884 down in KO
+themes:
+- id: T1
+  theme: Downregulation of muscle cytoskeleton / sarcomeric contractile genes (myosin heavy and light chains, cardiac actin,
+    myozenin, Mybpc2, Mybph, Mylk4, Ckmt2, Mstn) indicating impaired muscle cytoskeleton
+  direction: down
+  key_genes: [Myh7, Myl3, Myl2, Tuba8, Myoz3, Actc1, Mstn, Tppp, Mylk4, Mybpc2, Mrln, Mybph, Ckmt2, Myct1, Abra]
+  quotes:
+  - {text: 'The result revealed a significant downregulation of several muscle cytoskeleton-related genes in the KO mice,
+      including Myh6, Myh7, Myl3, Myl2, Tuba8, Myoz3, Actc1, Mstn, Tppp, Mylk4, Mybpc2, Mrln, Mybph, Ckmt2, Myct1, and Abra
+      (Figure 7B).', location: 'Results, section ''Impaired muscle cytoskeleton and activated muscle regeneration in dyH/dyH
+      mice''; Fig. 7B'}
+  - {text: 'Additionally, transcriptomic investigation of muscles showed 2020 differentially expressed genes, mainly associated
+      with the impaired muscle cytoskeleton and development.', location: Abstract}
+- id: T2
+  theme: Upregulation of muscle development / regeneration genes (myogenin, myoferlin, embryonic and neonatal myosins Myh3,
+    Myh8) indicating active (but disordered) muscle regeneration
+  direction: up
+  key_genes: [Myog, Myof, Myo5a, Myh3, Myh8]
+  quotes:
+  - {text: 'Further analysis of DEGs also revealed an upregulation of several myogenic regulatory factors (MRFs) genes, including
+      Myog, Myof, Myo5a, Myh4, Myh3, and Myh8 in the dyH/dyH muscles.', location: 'Results, section ''Impaired muscle cytoskeleton
+      and activated muscle regeneration in dyH/dyH mice'''}
+  - {text: 'Consistent with the previous reports, the proliferation and differentiation-related genes such as Myog, Myof,
+      Myh3, and Myh8 were upregulated in the biceps femoris of the dyH/dyH mice at P14 in our current study.', location: Discussion}
+- id: T3
+  theme: Upregulation of integrin genes (laminin-211 receptors; Itgal, Itgax, Itgam, Itgb2, Itgb7), suggesting abnormal integrin
+    signaling mediates muscle damage, whereas Dag1 is unchanged
+  direction: up
+  key_genes: [Itgal, Itgax, Itgam, Itgb2, Itgb7]
+  quotes:
+  - {text: 'Indeed, the integrin-related genes, including Itgal, Itgax, Itgam, Itgb2, and Itgb7 were upregulated in the dyH/dyH
+      muscles.', location: 'Results, section ''Impaired muscle cytoskeleton and activated muscle regeneration in dyH/dyH mice'';
+      Fig. 7C'}
+  - {text: These data suggested that the muscle damage in dyH/dyH mice might be potentially mediated by the abnormal integrin
+      signaling., location: 'Results, section ''Impaired muscle cytoskeleton and activated muscle regeneration in dyH/dyH
+      mice'''}
+- id: T4
+  theme: 'Enrichment of secondary dystrophic processes: inflammation, apoptosis / cell death signaling (including neuron death-related
+    pathways), and mitochondrial energy metabolism'
+  direction: n/a
+  key_genes: []
+  quotes:
+  - {text: 'The GO function analysis demonstrated that the DEGs were enriched in the muscle cytoskeleton and development,
+      extracellular matrix, cell membrane, inflammation, apoptosis, and mitochondrial energy metabolism (Figure 7B).', location: 'Results,
+      section ''Impaired muscle cytoskeleton and activated muscle regeneration in dyH/dyH mice''; Fig. 7B'}
+  - {text: 'DEGs in dyH/dyH muscles relative to WT muscles were enriched in adhesion/extracellular matrix, cytoskeletal proteins
+      and muscle development, ion channel and cell membrane transport, inflammation, mitochondrial metabolism, and apoptosis.',
+    location: 'Figure 7 legend, panel B'}
+  - {text: The neuron death-related signaling pathways were enriched in dyH/dyH muscles relative to WT muscles by Gene Ontology
+      (GO) pathway analyses., location: 'Figure 7 legend, panel D'}
+- id: T5
+  theme: Upregulation of extracellular matrix / fibrosis genes (collagens Col1a2, Col3a1, Col5a2, tenascin C, fibronectin,
+    cathepsin S), reflecting compensatory ECM expansion and pathological fibrosis
+  direction: up
+  key_genes: [Col1a2, Col5a2, Col3a1, Tnc, Fn1, Ctss]
+  quotes:
+  - {text: 'As expected, in the dyH/dyH mice, following laminin 2 deficiency, extracellular matrix proteins such as collagen
+      VI and laminin 1, and several extracellular matrix protein-related genes such as Col1a2, Col5a2, Col3a1, Tnc, Fn1, and
+      Ctss were upregulated.', location: Discussion}
+  - {text: 'These provided evidence for the compensatory hyperplasia of the extracellular matrix resulted in the pathologic
+      fibrosis, as well as the effective treatment strategies of targeted regulation of specific components of extracellular
+      matrix (Ahmad, 2021).', location: Discussion}
+excluded_conclusions:
+- {conclusion: Lama2 is expressed predominantly in vascular and leptomeningeal fibroblasts and vascular smooth muscle cells
+    (weakly in astrocytes) in brain and is lost in KO; BBB / gliovascular basal lamina disruption, reason: 'other tissue/dataset
+    (brain scRNA-seq, immunofluorescence)'}
+- {conclusion: 'Reduced myelin genes Mbp, Mobp, Plp1 and altered Slc1a2, Mt3, Slc6a13 across brain cell clusters; altered
+    GABAergic/glutamatergic and ionic homeostasis', reason: other tissue/dataset (brain scRNA-seq)}
+- {conclusion: Loss of Lama2-integrin/Dag1 communication and compensatory Lama1 ligand-receptor pairs in KO brain, reason: CellChat
+    on brain scRNA-seq}
+- {conclusion: 'MYHC and MYH2 proteins increased, overall MYOG and MYOD1 protein decreased, focal increases of MYOG/MYOD1/MYF5,
+    desmin and beta-tubulin; regeneration and impaired regeneration occur simultaneously', reason: Western blot / immunofluorescence
+    (protein level)}
+- {conclusion: Collagen VI and laminin alpha1 protein increased; alpha-dystroglycan protein unchanged, reason: immunofluorescence}
+- {conclusion: Direct protein-protein interaction between Lama2 and Itgb2 / Itgb7, reason: 'PPI database analysis, not a property
+    of the DEG list itself'}
+- {conclusion: 'Severe muscular dystrophy phenotype: low body weight, short lifespan, weakness, elevated CK, MRI changes,
+    dystrophic histopathology with fibrosis and inflammation; heart and smooth muscle spared', reason: phenotype / MRI / histology}
+secondary_evidence:
+  source: Figure 7B (GO categories of DEGs) and Figure 7D (GO neuron death-related pathways); enrichment tables not provided
+    in the supplementary file
+  top_terms: [adhesion/extracellular matrix, cytoskeletal proteins and muscle development, ion channel and cell membrane transport,
+    inflammation, mitochondrial metabolism, apoptosis, neuron death-related signaling pathways]
+notes: 'Themes restricted to the bulk RNA-seq of P14 biceps femoris, KO vs WT (Results section ''Impaired muscle cytoskeleton...'',
+  Fig. 7, and the Discussion paragraphs that interpret these DEGs). The ECM theme (T5) is stated only in the Discussion, mixed
+  with protein-level IF observations (collagen VI, laminin alpha1); only the gene part is scored. T4 merges the broad GO categories
+  the authors list without further gene-level interpretation (inflammation, apoptosis/neuron death, mitochondrial metabolism);
+  direction is not stated. ''Ion channel and cell membrane transport'' is listed in Fig. 7B but not discussed, so it is kept
+  as secondary evidence only. Gene-name check against the input list: Myh6 and Myh4 (named by the authors in T1/T2) are absent
+  from the 2,020-gene supplementary list; Myo5a and Myof are named among ''MRFs'' although they are not classical myogenic
+  regulatory factors; Dag1 is absent (authors state it is not differentially expressed). All other named genes are present
+  with the stated direction (T1 genes negative logFC; T2, T3, T5 genes positive). The integrin genes (Itgal, Itgax, Itgam,
+  Itgb2) are leukocyte integrins, but the authors interpret them as laminin receptors, not as an immune signal. The text file
+  drops Greek letters (''laminin 2'' = laminin alpha2, ''laminin 1'' = laminin alpha1); quotes keep the text-file form, with
+  soft-hyphen artefacts (0xAD) removed.
+
+
+  Review edit (2026-11-10): removed Myh6, Myh4 from key_genes: named in the text (Fig. 7B) but not in Supplementary file 2,
+  whose counts (1,136 up / 884 down) match the paper exactly. The tool only sees the list.'

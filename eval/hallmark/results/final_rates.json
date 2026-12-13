@@ -1,0 +1,7 @@
+{
+  "n_scored": 2305,
+  "correct": 2156,
+  "upper_bound_k": 149,
+  "manual_genuine_k": 30,
+  "auto_genuine_k": 22
+}

@@ -1,0 +1,113 @@
+paper: 6
+citation: Bao et al., Nature Communications 2025. IgG autoantibodies in bullous pemphigoid induce a pathogenic MyD88-dependent
+  proinflammatory response in keratinocytes.
+doi: 10.1038/s41467-025-62495-2
+organism: human
+tissue_cell: Primary human keratinocytes (PHK) treated overnight with bullous pemphigoid patient IgG (BP-IgG) or control IgG
+data_type: bulk RNA-seq
+comparison: BP-IgG-treated vs control-IgG-treated primary human keratinocytes; positive logFC = higher in BP-IgG-treated keratinocytes
+input:
+  file: input/paper6/41467_2025_62495_MOESM6_ESM.xls
+  sheet: EEC_BulletPoint3_June2024_Final (Supplementary Dataset 2; header row 2)
+  columns: {gene: Gene name, log2FC: logFC, padj: FDR}
+  n_genes: 1776
+  selection: edgeR; |log2FC| > 0.5 and FDR (Padj) < 0.05 (sheet title); 875 up / 901 down
+themes:
+- id: T1
+  theme: Pro-inflammatory cytokine/chemokine response in keratinocytes (CXCL16, IL24, TGFB1 up; CXCL8 down), with chemotaxis
+    and T-cell modulation GO terms; many induced genes are MyD88/NF-kB-regulated
+  direction: both
+  key_genes: [CXCL16, IL24, CXCL8]
+  quotes:
+  - {text: 'BP-IgG treated PHK demonstrated significant gene dysregulation relative to control-IgG treated PHK (Fig. 2A, Supplementary
+      Dataset 2) with notable dysregulation of numerous cytokines and chemokines (Fig. 2B).', location: 'Results, section
+      ''BP-IgG induces a Pro-inflammatory transcriptional response in primary human keratinocytes''; Fig. 2A-B'}
+  - {text: 'Significant upregulation of CXCL16, IL24, and TGFB1 corresponded with our protein findings, though CXCL8 was notably
+      downregulated at the RNA level in contrast to prior studies and protein levels', location: 'Results, same section; Fig.
+      2B'}
+  - {text: 'Gene ontology analysis revealed enrichment in skin development, as well as chemotaxis, and T-cell modulation in
+      response to BP-IgG (Supplementary Fig. 2).', location: 'Results, same section; Supplementary Fig. 2'}
+  - {text: Many of the genes upregulated in BP-IgG-treated primary keratinocytes are known to be regulated by MyD88, location: Discussion}
+- id: T2
+  theme: Upregulation of classical complement C1 complex components (C1S, C1R) by keratinocytes
+  direction: up
+  key_genes: [C1S, C1R]
+  quotes:
+  - {text: We additionally identified significant dysregulation of complement components including upregulation of C1S and
+      C1R, location: 'Results, section ''BP-IgG induces a Pro-inflammatory transcriptional response in primary human keratinocytes'';
+      Fig. 2C'}
+  - {text: The upregulation of C1 complex components seen in BP-IgG treated keratinocytes also raises the question as to whether
+      the keratinocyte pathologically contributes towards a complement-dependent response, location: Discussion}
+- id: T3
+  theme: 'Proteolytic / matrix-remodeling response: upregulation of matrix metalloproteinases (notably MMP9) and dysregulation
+    of extracellular matrix components'
+  direction: up
+  key_genes: [MMP9]
+  quotes:
+  - {text: 'extracellular matrix (ECM) components, matrix metalloproteinases including MMP9, and skin barrier components (Fig.
+      2C)', location: 'Results, section ''BP-IgG induces a Pro-inflammatory transcriptional response in primary human keratinocytes'';
+      Fig. 2C'}
+  - {text: Transcriptomics therefore aligned with our identification of proinflammatory and protease release from BP-IgG-stimulated
+      keratinocytes, location: 'Results, same section'}
+- id: T4
+  theme: 'Altered epidermal differentiation / skin-barrier and structural genes: cytokeratin changes (KRT10 down, KRT17 up),
+    skin barrier components dysregulated, desmosomal genes up, GO skin development'
+  direction: both
+  key_genes: [KRT10, KRT17]
+  quotes:
+  - {text: 'Likewise, there was dysregulation of cytokeratins, including downregulation of KRT10 and upregulation of KRT17,
+      a marker of keratinocyte inflammation', location: 'Results, section ''BP-IgG induces a Pro-inflammatory transcriptional
+      response in primary human keratinocytes'''}
+  - {text: while also demonstrating significant impact on keratinocyte function with upregulation of numerous desmosomal genes,
+    location: 'Results, same section'}
+  - {text: Whole transcriptome analysis of BP-IgG versus control-IgG-treated keratinocytes reveals dysregulation of numerous
+      inflammatory and structural genes., location: Fig. 2 title}
+  - {text: Gene ontology analysis revealed enrichment in skin development, location: 'Results, same section; Supplementary
+      Fig. 2'}
+- id: T5
+  theme: 'Induction of innate-immune / alarmin and myeloid-type surface markers in keratinocytes: S100 proteins, toll-like
+    receptors, and CD markers DPP4 (CD26), CD14, CD68 up'
+  direction: up
+  key_genes: [DPP4, CD14, CD68]
+  quotes:
+  - {text: 'Several cluster of differentiation (CD) markers were significantly upregulated including DPP4 (CD26), CD14, and
+      CD68', location: 'Results, section ''BP-IgG induces a Pro-inflammatory transcriptional response in primary human keratinocytes'';
+      Supplementary Fig. 1'}
+  - {text: 'upregulation of C1S and C1R, as well as S100 proteins', location: 'Results, same section; Fig. 2C'}
+  - {text: We additionally identified upregulation of DPP4 in both BP-IgGtreated keratinocytes and BP skin., location: Discussion}
+excluded_conclusions:
+- {conclusion: 'BP-IgG induces release of IL-6, IL-24, TGF-b1, CXCL16, CTACK, MIP-3a, RANTES, C1s, DPP4 and MMP-9 proteins;
+    anti-BP180 vs anti-BP230 differences', reason: from multiplex protein immunoassays of supernatants (Fig. 1)}
+- {conclusion: BP-IgG alone induces blistering in 3D human skin equivalents, reason: from histology of 3D skin equivalents
+    (Fig. 1E-F)}
+- {conclusion: 'Blistered vs attached BP epithelium differs: keratinocyte differentiation / cornified envelope, VEGF and HIF-1
+    signaling, COL17A1/DST and hemidesmosomal gene loss', reason: 'from GeoMx spatial transcriptomics of patient skin (Fig.
+    3), another contrast'}
+- {conclusion: 'Attached BP epithelium resembles spongiotic dermatitis; vs normal skin it shows DSG3, KRT6A/16, S100A8/9,
+    IL4R, VEGFA, ADAM8, STAT3 up', reason: 'from spatial transcriptomics of patient skin (Fig. 4), another contrast'}
+- {conclusion: 'BP keratinocytes in scRNA-seq show ADAM8, C1S, DPP4, KRT6A/16, IL4R, MYD88, TGFBI, VEGFA upregulation', reason: from
+    pseudo-bulk analysis of a public scRNA-seq dataset (Fig. 5)}
+- {conclusion: 'MyD88 knockout blunts BP-IgG-induced IL1B, IL24, IL36G, TSLP, CXCL8, MMP1, CSF3, S100A7/8/9 and barrier alarmins',
+  reason: 'from MyD88 KO nTERT RNA-seq and protein assays (Fig. 6), other contrasts'}
+- {conclusion: Keratinocyte-specific Myd88 knockout reduces disease severity and serum IL-4/IL-9 in a mouse BP model, reason: 'from
+    in vivo mouse phenotype, RT-PCR and serum multiplex (Fig. 7)'}
+- {conclusion: MMP9 upregulation confirmed in a separate cohort, reason: from RT-qPCR validation (Fig. 2D); the RNA-seq MMP9
+    finding itself is in T3}
+secondary_evidence:
+  source: Supplementary Fig. 2 (Enrichr GO of BP-IgG vs control-IgG PHK DEGs; figure not available, terms as named in the
+    Results text)
+  top_terms: [skin development, chemotaxis, T-cell modulation]
+notes: 'Quotes are copied from the cp1252 text extraction, which drops Greek letters (e.g. ''NF-kB'' appears as ''NFB'', so
+  the Discussion quote is truncated before it). Gene-list check: TGFB1 is named as significantly up in the text but is not
+  in the 1,776-gene supplementary list (possibly below the |log2FC| > 0.5 cutoff); C1S, C1R, MMP9, DPP4, CD14, CD68, CXCL16,
+  IL24, KRT17, S100A7/8/9, TLR1/3/5 are up and CXCL8, KRT10 down in the list. The list also contains strong downregulation
+  of late cornified envelope (LCE) and SPRR genes, which the authors cover only under ''skin barrier components'' / ''skin
+  development'' (T4, direction both). The authors note VEGFA and ADAM8 are downregulated in BP-IgG-treated keratinocytes (Fig.
+  4G) and that basal eotaxin-1 decreases with BP-IgG; these are minor and not scored. ''Toll-like receptors'' are named only
+  in the text span ''tolllike receptors'' (hyphen lost in extraction), so the T5 quote covers S100 proteins and CD markers
+  instead.
+
+
+  Review edit (2026-11-10): removed TGFB1 from key_genes: named as up in the text but absent from Supplementary Dataset 2;
+  TGFBI (TGF-beta-induced, a different gene) is in the list, up (logFC 0.78), possibly what was meant. The tool only sees
+  the list.'

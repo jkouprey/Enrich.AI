@@ -1,0 +1,21 @@
+# Here are the contexts that were provided to the tool at Turn B, as a follow-up question.
+
+
+
+1: "These are the differentially expressed genes (adjusted p < 0.05, fold change > 1.5) in inguinal white adipose tissue of male mice fed a methionine-restricted diet and kept at 4 °C for 24 hours, compared with mice on a control diet at room temperature; positive log2FC means higher in the restricted, cold-exposed mice. The study compares how dietary methionine restriction and cold exposure, alone and together, affect adipose tissue and liver."
+
+2: "These are the differentially expressed genes (adjusted p < 0.01) of one trabecular meshwork cell subtype (TM3) compared with the other trabecular meshwork subtypes, from single-cell RNA-seq of mouse limbal tissue; positive log2FC means higher in TM3. The study profiles the cell types of the mouse trabecular meshwork, the eye's aqueous humor drainage tissue, in relation to glaucoma."
+
+3: "These are the differentially expressed genes (adjusted p < 0.05) between LRRK2 G2019S knock-in and wild-type mice in one family of midbrain dopamine neuron subtypes, from single-nucleus RNA-seq of 6-month-old mice; positive log2FC means higher in the LRRK2 mutant. The study classifies midbrain dopamine neuron subtypes and asks how they change in this Parkinson's disease model."
+
+4: "These are the differentially expressed genes (p < 0.05, at least twofold change) in biceps femoris muscle of 14-day-old Lama2 knockout mice compared with wild-type mice, from bulk RNA-seq; positive log2FC means higher in the knockout. The study characterises a new mouse model of LAMA2-related congenital muscular dystrophy."
+
+5: "These are the differentially expressed genes (Bonferroni-adjusted p < 0.05, fold change > 1.5) between a lineage-traced lung fibroblast population that appears 7 days after Aspergillus fumigatus inoculation and resident lung fibroblasts from saline-inoculated mice, from bulk RNA-seq of sorted cells; positive log2FC means higher in the infection-induced fibroblasts. The study asks what lung fibroblasts do during Aspergillus fumigatus lung infection."
+
+6: "These are the differentially expressed genes (FDR < 0.05, |log2FC| > 0.5) in primary human keratinocytes treated overnight with IgG from bullous pemphigoid patients compared with IgG from controls, from bulk RNA-seq; positive log2FC means higher with patient IgG. The study asks how the autoantibodies of bullous pemphigoid, a blistering skin disease, act on keratinocytes."
+
+7: "These are the 63 genes whose response to BCG changes after influenza infection (interaction term, adjusted p < 0.05), from bulk RNA-seq of whole blood infected ex vivo with BCG, taken from volunteers before and after an experimental influenza A challenge; negative log2FC means a smaller response to BCG after influenza. The study asks whether influenza infection affects the immune control of mycobacteria in humans."
+
+9: "These are the differentially abundant proteins (authors' significance score < 0.05) between single skeletal muscle fibers from patients with TNNT1 nemaline myopathy and from healthy controls, from single-fiber proteomics; positive log2FC means higher in patients. The study maps the heterogeneity of human skeletal muscle fibers and how it changes in nemaline myopathy."
+
+10: "These are the 84 hit genes of a genome-wide CRISPR knockout screen in MIN6 mouse beta cells sorted by intracellular proinsulin/insulin ratio; log2FC compares sgRNA abundance in high- vs low-proinsulin cells, so a positive value means knocking the gene out raises the proinsulin/insulin ratio (there are no p-values). The study looks for genes that regulate proinsulin processing in beta cells."

@@ -1,0 +1,88 @@
+paper: 2
+citation: Tolman et al., eLife 2025. Single-cell profiling of trabecular meshwork identifies mitochondrial dysfunction in
+  a glaucoma model that is protected by vitamin B3 treatment.
+doi: 10.7554/eLife.107161
+organism: mouse
+tissue_cell: trabecular meshwork (TM) cells from limbal tissue of 2-month-old wild-type B6 and 129/Sj mice; TM3 subtype
+data_type: scRNA-seq
+comparison: TM3 subtype vs the other TM cell subtypes (TM1 + TM2); positive avg_log2FC = higher in TM3
+input:
+  file: input/paper2/elife-107161-supp2-v1.xlsx
+  sheet: File 2 (rows with Comparison == TM3_vs_other_TM)
+  columns: {gene: SYMBOL, log2FC: avg_log2FC, padj: p_val_adj}
+  n_genes: 871
+  selection: Seurat marker/DE test of TM3 vs other TM cells as listed in Supplementary file 2 (all rows p_val_adj < 0.01);
+    421 up / 450 down
+themes:
+- id: T1
+  theme: TM3 cells are enriched for actin binding / actomyosin contractile (smooth-muscle-like) genes, e.g. Acta2 and Tagln
+  direction: up
+  key_genes: [Acta2, Tagln]
+  quotes:
+  - {text: 'In contrast, TM3 cells are underrepresented for ECM-related pathways compared to other TM cells but are enriched
+      for pathways related to actin binding and mitochondrial metabolism (Figure 3D, Figure 3--figure supplement 1D).', location: 'Results,
+      section ''Molecular comparison of TM cell subtypes''; Fig. 3D'}
+  - {text: 'TM3 cell-enriched processes include actin binding and modulation of the actomyosin system, which are known to
+      modulate outflow resistance and IOP (Rao et al., 2001; Yu et al., 2008).', location: 'Discussion, section ''Differential
+      roles of specific mouse TM cell subtypes and comparison to human'''}
+  - {text: 'TM3 cells also shared marker genes with Patel et al''s myofibroblast-like cells (TAGLN and ACTA2), suggesting
+      TM3 cells are also beam cells.', location: 'Results, section ''Comparison to human TM cells'''}
+- id: T2
+  theme: TM3 cells are enriched for mitochondrial / energy metabolism (inner mitochondrial membrane, oxidative metabolism)
+    and antioxidant pathways
+  direction: up
+  key_genes: []
+  quotes:
+  - {text: (D) Actin-binding and mitochondrial metabolism genes are enriched in TM3 cells., location: 'Figure 3 legend, panel
+      D'}
+  - {text: The enrichment of mitochondrial metabolism pathways in TM3 cells emphasizes their energetic needs and their expected
+      heightened susceptibility to genetic and environmental contexts that compromise metabolic functions., location: 'Results,
+      section ''Molecular comparison of TM cell subtypes''; Fig. 3D'}
+  - {text: 'Importantly, TM3 cells are enriched for various mitochondrial metabolic and antioxidant pathways, including those
+      associated with IOP elevation and glaucoma (Aboobakar et al., 2023; Khawaja et al., 2016).', location: 'Discussion,
+      section ''Differential roles of specific mouse TM cell subtypes and comparison to human'''}
+- id: T3
+  theme: Extracellular matrix (ECM)-related genes/pathways (collagens etc.) are underrepresented in TM3 relative to TM1/TM2
+  direction: down
+  key_genes: []
+  quotes:
+  - {text: 'In contrast, TM3 cells are underrepresented for ECM-related pathways compared to other TM cells but are enriched
+      for pathways related to actin binding and mitochondrial metabolism (Figure 3D, Figure 3--figure supplement 1D).', location: 'Results,
+      section ''Molecular comparison of TM cell subtypes''; Fig. 3D'}
+- id: T4
+  theme: Membrane raft (signal transduction) pathway is enriched in TM3 cells
+  direction: up
+  key_genes: []
+  quotes:
+  - {text: Receptor ligand activity was enriched in TM2 cells while the membrane raft pathway (a site of signal transduction)
+      was enriched in TM3 cells (Figure 3C-D)., location: 'Results, section ''Molecular comparison of TM cell subtypes'';
+      Fig. 3D'}
+excluded_conclusions:
+- {conclusion: TM3 cells are located preferentially in the anterior and inner TM, reason: immunofluorescence / ISH imaging}
+- {conclusion: 'TM3 cells have elongated, endothelial-like nuclei and resemble beam cells', reason: nuclear morphology imaging
+    and comparison to human datasets}
+- {conclusion: TM3 cells express lipid/carbohydrate mitochondrial metabolism and actin-binding GWAS genes at higher levels;
+    TM3 has slightly lower expression of IOP/POAG GWAS genes overall, reason: 'separate GWAS-gene expression analysis (Figure
+    3--figure supplement 4), not the TM3 DEG list'}
+- {conclusion: 'Lmx1b V265D mutation causes mitochondrial pathway disruption (complex I, ATP synthase down) specifically in
+    TM3 cells; swollen mitochondria with reduced cristae', reason: other contrast (V265D vs WT) and electron microscopy}
+- {conclusion: Nicotinamide (vitamin B3) protects Lmx1b mutant mice from IOP elevation, reason: in vivo treatment phenotype}
+- {conclusion: LMX1B is among the most active TFs in TM cells, reason: snATAC-seq / multiome TF activity analysis}
+- {conclusion: 'TM1 enriched for ECM structural genes and TGF-beta signaling; TM2 for laminin, GAG binding, receptor-ligand,
+    phagocytic/antigen presentation; TM1/TM2 participate in more ligand-target signaling to SC than TM3', reason: 'other contrasts
+    (TM1, TM2) and LRLoop ligand-target analysis'}
+secondary_evidence:
+  source: Fig. 3D and Figure 3--figure supplement 1D (GO/GSEA for TM3 vs other TM cells); full table in Supplementary file
+    3 (not downloaded)
+  top_terms: [actin binding, mitochondrial metabolism, membrane raft, IMM (inner mitochondrial membrane), ECM-related pathways
+      (underrepresented)]
+notes: 'Themes follow the authors'' Results/Figure 3D text for the TM3-vs-other-TM comparison and the Discussion paragraph
+  on TM3. T5 (Lmx1b) is a single-gene theme; Lmx1b is in the list (avg_log2FC 0.95, padj 9e-71) and the authors stress its
+  TM3 enrichment, but the quoted statement is also supported by expression comparisons in Fig. 6B, so a reviewer may choose
+  to treat T5 as minor. Acta2 and Tagln are the top two upregulated genes in the list (avg_log2FC 3.2 and 3.5); the authors
+  name them as TM3 markers (Acta2 also as the TM3 marker in Methods). The authors name no specific genes for the ECM-down
+  or mitochondrial themes. Lypd1 is named as a TM3 marker but not tied to a theme.
+
+
+  Review edit (2026-11-10): dropped former T5 (''The glaucoma transcription factor Lmx1b is expressed at higher levels in
+  TM3 than in the o...''): single-gene theme (Lmx1b higher in TM3), from the Discussion; not a main conclusion about the list.'

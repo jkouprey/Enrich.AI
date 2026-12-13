@@ -1,0 +1,111 @@
+paper: 3
+citation: Gaertner, Oram et al., eLife 2024 (13:RP101035; Version of Record 2025). Molecular and spatial transcriptomic classification
+  of midbrain dopamine neurons and their alterations in a LRRK2G2019S model of Parkinson's disease.
+doi: 10.7554/eLife.101035
+organism: mouse
+tissue_cell: Midbrain dopamine neurons (DAT-Cre; Sun1-GFP sorted nuclei), Sox6 family of DA neuron subtypes (ventral-tier
+  SNc-enriched, PD-vulnerable), 6-month-old mice
+data_type: snRNA-seq
+comparison: LRRK2 G2019S heterozygous knock-in vs wild-type littermate control, within the Sox6 family of DA neuron clusters;
+  positive avg_log2FC = higher in LRRK2 G2019S mutant (e.g. AC149090.1, described as enriched in mutants, has avg_log2FC +1.54)
+input:
+  file: input/paper3/elife-101035-supp2-v1.xlsx
+  sheet: filtered sox6 family DEGs
+  columns: {gene: Gene, log2FC: avg_log2FC, padj: p_val_adj}
+  n_genes: 729
+  selection: Seurat FindMarkers (Wilcoxon rank sum, cells treated as independent samples), BH-corrected p < 0.05, genes detected
+    in >= 10% of cells in either group ('filtered'); 348 up / 381 down in mutant
+themes:
+- id: T1
+  theme: Dysregulation of synaptic signaling / chemical synaptic transmission genes (trans-synaptic signaling, synapse organization,
+    axonal function) in vulnerable Sox6-family DA neurons, more significant than in Calb1 or Gad2 families
+  direction: both
+  key_genes: []
+  quotes:
+  - {text: 'In line with our previous results, GO revealed pathways that largely corresponded to synaptic and axonal function,
+      but with higher significance of results in the Sox6 family than in Calb1 or Gad2 families (Figure 9A).', location: 'Results,
+      section ''Comparing individual subtypes across conditions allows insights into subtype-specific dysfunction''; Fig.
+      9A'}
+  - {text: Several pathways are highly relevant to locomotor behavior and previously described dysfunction (such as synaptic
+      organization pathways) in Lrrk2G2019S mutant mice., location: 'Figure 9 legend, panel A'}
+  - {text: 'Second, while individual genes showed only modest differences, pathway analysis showed a strong dysregulation
+      of synaptic pathways.', location: Discussion}
+- id: T2
+  theme: 'Upregulation of mitochondrial energy production: oxidative phosphorylation / electron transport chain / ATP synthesis
+    pathways in LRRK2 G2019S Sox6-family neurons'
+  direction: up
+  key_genes: []
+  quotes:
+  - {text: 'Within the Sox6 family, GSEA analysis showed an upregulation of energy production and metabolism pathways similar
+      to those observed at the global level, as well as a downregulation of intercellular communication pathways (Figure 9B,
+      top five upregulated and downregulated pathways shown for each family).', location: 'Results, section ''Comparing individual
+      subtypes across conditions allows insights into subtype-specific dysfunction''; Fig. 9B'}
+  - {text: 'We demonstrate that cluster proportions do not change in LRRK2G2019S mice, although gene expression changes are
+      observed, most notably in mitochondrial bioenergetics and synapse organization pathways in vulnerable DA subtypes.',
+    location: Discussion (key advance 4)}
+  - {text: 'Third, alterations in pathways associated with oxidative phosphorylation and energy production are in line with
+      the described LRRK2 impact on mitochondrial structure and mitophagy in the LRRK2G2019S KI mice.', location: Discussion}
+- id: T3
+  theme: Downregulation of intercellular communication pathways (cell-cell communication, cell(-cell) junction organization,
+    Cdc42 GTPase cycle) in LRRK2 G2019S Sox6-family neurons
+  direction: down
+  key_genes: []
+  quotes:
+  - {text: 'Within the Sox6 family, GSEA analysis showed an upregulation of energy production and metabolism pathways similar
+      to those observed at the global level, as well as a downregulation of intercellular communication pathways (Figure 9B,
+      top five upregulated and downregulated pathways shown for each family).', location: 'Results, section ''Comparing individual
+      subtypes across conditions allows insights into subtype-specific dysfunction''; Fig. 9B'}
+- id: T4
+  theme: Many DEGs are synaptic genes with presynaptic (including active-zone) localization, suggesting disrupted presynaptic
+    DA release machinery in vulnerable Sox6-family neurons
+  direction: both
+  key_genes: []
+  quotes:
+  - {text: 'Of the DEGs in the Sox6 family, Calb1 family, and Sox6Tafa1 cluster, 24.82%, 20.19%, and 29.41% of these genes
+      had synaptic localizations, respectively, with more significant synaptic associations among populations localized to
+      ventral tier SNc (Figure 9C, Figure 8--figure supplement 1C).', location: 'Results, SynGO analysis paragraph; Fig. 9C'}
+  - {text: 'From these presynaptic DEGs, 20/77 in the Sox6 family, 5/16 in Sox6Tafa1, and 16/62 in the Calb1 family have specific
+      annotations for active zones, the primary sites of evoked DA release.', location: 'Results, SynGO analysis paragraph'}
+  - {text: 'Overall, greater proportions of DEGs are associated with presynaptic locations in cells from vulnerable DA neurons
+      (Sox6 family, and in particular, Sox6Tafa1), compared to less vulnerable ones (Calb1 family).', location: 'Results,
+      SynGO analysis paragraph; Fig. 9C-E'}
+excluded_conclusions:
+- {conclusion: 'Global (all-cluster) mutant vs control DEGs (1646 genes), including upregulation of Mir124a-1hg (miR-124 host
+    gene) as a possible early compensatory stress response', reason: 'other contrast (pan-DA global DEGs, Fig. 8D-E / Fig.
+    8--figure supplement 1A), not the Sox6-family list'}
+- {conclusion: Subtype organization and proportions are preserved in LRRK2 G2019S mice; mutant clusters most similar to their
+    control counterparts (MetaNeighbor); clusters reflect cell types rather than states, reason: 'cluster proportion / MetaNeighbor
+    analysis, not DEG interpretation'}
+- {conclusion: Sox6Tafa1 (Anxa1+ SNc) cluster has the strongest synaptic/presynaptic enrichment (64% presynaptic) compared
+    with Calb1Stac, reason: 'other contrast (single-cluster DEG lists, Fig. 9E and Fig. 9--figure supplement 1)'}
+- {conclusion: Calb1 family DEGs (679) and their GO/SynGO results; 327 DEGs shared between Sox6 and Calb1 families, reason: other
+    contrast (Calb1 family)}
+- {conclusion: PD GWAS risk (scDRS) is highest in the Sox6 family and the Anxa1+ SNc clusters Sox6Tafa1/Sox6Vcan; Gad2 family
+    negatively associated, reason: 'scDRS polygenic scoring of baseline expression, not the mutant vs WT DEG list'}
+- {conclusion: 'Lrrk2 is expressed in most DA subtypes, low in Gad2Egfr', reason: 'expression mapping, not DEG contrast'}
+- {conclusion: 'Taxonomy of 20 DA subtypes in three families (Sox6, Calb1, Gad2) and their MERFISH spatial locations', reason: 'classification
+    and spatial transcriptomics experiments, not the LRRK2 contrast'}
+secondary_evidence:
+  source: Figure 9A (GO on Sox6-family DEGs, top five terms) and Figure 9B (GSEA, Lrrk2 G2019S vs Control, Sox6 Family; top
+    five positive and negative NES, p<0.1 shown)
+  top_terms: [trans-synaptic signaling, chemical synaptic transmission, behavior, anterograde trans-synaptic signaling, nervous
+      system process, Electron Transport Chain, Oxidative Phosphorylation, Formation Of A Pool Of Free 40s Subunits, Srp Dependent
+      Cotranslational Protein Targeting To Membrane, Respiratory Electron Transport Atp Synthesis By Chemiosmotic Coupling
+      And Heat Production By Uncoupling Proteins, Cell Cell Communication (negative NES), Calcium Regulation In Cardiac Cells
+      (negative NES), Cell Cell Junction Organization (negative NES), Cell Junction Organization (negative NES), Cdc42 Gtpase
+      Cycle (negative NES)]
+notes: 'Themes restricted to the Sox6-family LRRK2 G2019S vs WT contrast (Results paragraph on cluster families, Fig. 9A-C,
+  and the Discussion takeaways that summarise these pathway results). The authors draw almost no gene-level conclusions for
+  this list; themes are pathway-level (GO on DEGs is undirected, hence ''both'' for T1/T4; GSEA gives direction for T2 up
+  / T3 down). The ribosomal/SRP-targeting GSEA terms (positive NES in Fig. 9B) are shown in the figure but not discussed in
+  text, so they are kept as secondary evidence only. T4 (SynGO presynaptic/active zone) overlaps conceptually with T1 but
+  is a distinct conclusion (localization rather than process). T5: AC149090.1 is the top up gene in the Sox6 list (avg_log2FC
+  +1.54); the PISD/mitochondria interpretation is given in the global-contrast paragraph, and the authors explicitly state
+  it is highly significant in the Sox6 family as well. Mir124a-1hg is also up in the Sox6 list (+0.46) but its interpretation
+  is only given for the global contrast, so it is listed as excluded. The authors caution that Seurat cell-level p-values
+  inflate significance and that individual gene changes are small. Text-file quotes: soft-hyphen artefacts (0xAD) removed
+  and ''LRRK2G2019S''/''Lrrk2G2019S'' kept with flattened superscript as in the text file.
+
+
+  Review edit (2026-11-10): dropped former T5 (''Strong upregulation of AC149090.1 (ortholog of human PISD; autophagy/mitochondrial
+  dysfunc...''): single-gene theme (AC149090.1), interpreted by the authors for the global contrast.'

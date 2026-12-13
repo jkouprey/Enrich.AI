@@ -1,0 +1,88 @@
+paper: 10
+citation: "Lai et al., Nature Communications 2026. Proinsulin regulators identified with CRISPR screen and in vivo mouse QTL mapping."
+doi: "10.1038/s41467-026-71726-z"
+organism: mouse
+tissue_cell: "MIN6 mouse pancreatic beta-cell line"
+data_type: "CRISPR screen"
+comparison: "Genome-wide GeCKOv2 knockout screen sorted on intracellular proinsulin:insulin ratio, ProinsulinHi vs ProinsulinLo; positive AveLog2FC.HitoLo = sgRNAs enriched in ProinsulinHi = 'negative regulators' (knockout raises the proinsulin/insulin ratio); negative values = 'positive regulators' (knockout lowers the ratio). Theme direction here: 'up' = positive AveLog2FC (negative regulators), 'down' = negative AveLog2FC (positive regulators)."
+input:
+  file: "input/paper10/41467_2026_71726_MOESM3_ESM.xlsx"
+  sheet: "Significant_Gene_list"
+  columns: {gene: "Gene", log2FC: "AveLog2FC.HitoLo"}
+  n_genes: 84
+  selection: "genes supported by at least two significant sgRNAs (FDR < 0.01); 60 negative regulators (enriched in ProinsulinHi) and 24 positive regulators (enriched in ProinsulinLo)"
+themes:
+  - id: T1
+    theme: "Proinsulin-processing endoproteases (Pcsk1, Cpe, Furin) are top negative regulators: their loss raises the proinsulin/insulin ratio"
+    direction: up
+    key_genes: [Pcsk1, Cpe, Furin]
+    quotes:
+      - text: "The strongest hits from our screen were Pcsk1 and Cpe, two endoproteases that are responsible for the endoproteolytic cleavage of proinsulin, which are key steps during the conversion to insulin"
+        location: "Results, section 'A genome-wide CRISPR screen for regulators of proinsulin processing'; Fig. 1c-d"
+      - text: "First, as discussed above, endoproteases Pcsk1, Cpe, and Furin are all negative regulators; they reduce the intracellular proinsulin/insulin ratio (Fig. 2e)."
+        location: "Results, section 'Functional annotation of proinsulin regulators'; Fig. 2e"
+  - id: T2
+    theme: "Ribosome biogenesis / translation machinery genes (ribosomal large subunit assembly, tRNA) are negative regulators of the proinsulin/insulin ratio"
+    direction: up
+    key_genes: [Rpl23a, Rpl24, Tsr2]
+    quotes:
+      - text: "Gene Ontology analysis revealed that translation-related terms are enriched among the negative regulators, such as \"ribosome biogenesis\" and \"ribosomal large subunit assembly\" while all other terms are relevant to cellular trafficking (Fig. 2b and Supplementary Data 2)."
+        location: "Results, section 'Functional annotation of proinsulin regulators'; Fig. 2b"
+      - text: "Second, the ribosome or tRNA assembly genes that emerged from our screen are all negative regulators of proinsulin (Fig. 2e)."
+        location: "Results, section 'Functional annotation of proinsulin regulators'; Fig. 2e"
+      - text: "we found three major modules: protein translation, proinsulin processing, and cellular trafficking."
+        location: "Results, section 'Functional annotation of proinsulin regulators'; Fig. 2d (STRING)"
+  - id: T3
+    theme: "Trafficking toward the Golgi (ER-to-Golgi COPII/SNARE transport and endosome-to-Golgi retromer) genes are all positive regulators, supporting the Golgi as the central site of proinsulin storage and regulation"
+    direction: down
+    key_genes: [Sec22b, Sec13, Sec24c, Rtn1, Nrbp1, Yipf5, Vps29, Commd3, Commd7]
+    quotes:
+      - text: "Third, the Golgi appears to be the critical organelle controlling the proinsulin/insulin ratio. Trafficking toward the Golgi appears to increase the proinsulin/insulin ratio: screen hits in two branches of trafficking toward the Golgi are all positive regulators (Fig. 2e)."
+        location: "Results, section 'Functional annotation of proinsulin regulators'; Fig. 2e"
+      - text: "Functional annotation of the proinsulin regulators highlights Golgi as the primary organelle for proinsulin storage and regulation."
+        location: "Abstract"
+      - text: "Remarkably, all hits governing trafficking toward Golgi increase proinsulin/insulin ratio, while hits governing trafficking away from Golgi decrease proinsulin/insulin ratio."
+        location: "Discussion"
+  - id: T4
+    theme: "Trafficking away from the Golgi (vesicle exocytosis / secretory granule sorting and maturation, Golgi-to-ER retrograde transport), Golgi-integrity and insulin-secretion genes are negative regulators"
+    direction: up
+    key_genes: [Bloc1s1, Madd, Dtnbp1, Rab31, Hid1, Rer1, Pitpnb, Gorasp1, Pdcd10, Rab30, Slc38a10, Abcc8, Atp2b2]
+    quotes:
+      - text: "Conversely, trafficking away from the Golgi negatively impacts the proinsulin level in the cells (Fig. 2e)."
+        location: "Results, section 'Functional annotation of proinsulin regulators'; Fig. 2e"
+      - text: "Three hits belonging to this term (BLOC1S1, MADD, and DTNBP1) are all negative proinsulin regulators."
+        location: "Results, same section; Fig. 2b (GO term 'anterograde synaptic vesicle transport')"
+      - text: "Fourth, four other genes localized in the Golgi (Gorasp1, Pdcd10, Rab30, and Slc38a10) are negative regulators (Fig. 2e)."
+        location: "Results, same section; Fig. 2e"
+      - text: "Trafficking towards the Golgi increases the intracellular proinsulin/insulin ratio, while trafficking away from the Golgi, including exocytosis and Golgi-to-ER retrograde transport, decreases the intracellular proinsulin levels."
+        location: "Abstract"
+  - id: T5
+    theme: "ER disulfide-bond formation genes (Fmo2, Pdia6, Slc39a7) are positive regulators; protein disulfide isomerase Pdia6 is the strongest positive regulator"
+    direction: down
+    key_genes: [Pdia6, Fmo2, Slc39a7]
+    quotes:
+      - text: "Interestingly, the three positive regulators localized in the ER (Fmo2, Pdia6, Slc39a7) suggest a converged pathway relevant to the formation of protein disulfide bonds"
+        location: "Results, section 'Functional annotation of proinsulin regulators'; Fig. 2e"
+      - text: "we speculate that disulfide bond formation may also facilitate proinsulin production and accumulation in the Golgi."
+        location: "Results, same section"
+      - text: "Colored dots show two major negative regulators (Pcsk1 and Cpe) and one positive regulator (Pdia6)."
+        location: "Fig. 1 legend, panel c"
+excluded_conclusions:
+  - conclusion: "Proinsulin QTLs on Chr 4 and Chr 12 in Diversity Outbred mice; Pdia6, Slc39a7, Wdr36, Gorasp1, Cinp nominated as in vivo QTL genes"
+    reason: "from the mouse QTL mapping of circulating proinsulin, not the screen list"
+  - conclusion: "siRNA knockdown validates Pdia6, Slc39a7 and Wdr36 as bona fide regulators"
+    reason: "from follow-up siRNA validation experiments (Fig. 3g)"
+  - conclusion: "Pdia6 depletion impairs proinsulin production via a UPR-independent mechanism without affecting proinsulin folding or ER-to-Golgi trafficking; reduced proinsulin in Golgi and granules"
+    reason: "from follow-up imaging, western blot, SUnSET, CHX chase in EndoC-betaH3/MIN6 (Figs. 4-6)"
+  - conclusion: "Pcsk1 knockout causes proinsulin accumulation"
+    reason: "from western blot validation (Fig. 1e)"
+  - conclusion: "Proinsulin regulators are distinct from insulin regulators (only 5 of 84 overlap)"
+    reason: "comparison with a different, previously published CRISPR screen"
+  - conclusion: "27 of 84 regulators are T2D/obesity trajectory genes; disease relevance of PDIA6, YIPF5, PCSK1, CPE, VPS29 regulation"
+    reason: "from an external human islet scRNA-seq dataset (Fig. 2c)"
+  - conclusion: "Islet Pdia6 expression correlates with circulating proinsulin and HOMA-IR"
+    reason: "from mouse founder/DO islet expression data (Fig. 4)"
+secondary_evidence:
+  source: "Fig. 2b (DAVID GO enrichment of positive and negative regulators); Supplementary Data 2 (not downloaded); Fig. 2d STRING modules"
+  top_terms: ["ribosome biogenesis", "ribosomal large subunit assembly", "anterograde synaptic vesicle transport"]
+notes: "No p-value column; significance is by number of significant sgRNAs. Direction convention is inverted relative to regulator names: positive AveLog2FC.HitoLo = negative regulators (60), negative = positive regulators (24); theme 'up'/'down' follows the log2FC sign. T3 and T4 are two halves of the authors' single Golgi-centric model; a judge should credit a 'Golgi/secretory trafficking' interpretation for both only if the opposite directions are distinguished, otherwise partial. ER genes are split: Dpagt1 (N-glycosylation) and Tram1 (ER translocation) are negative regulators, not part of T5. Wdr36 and Cinp are negative regulators paired by the authors (Fig. 2e); Madd is also noted as associated with fasting proinsulin in humans. Many hits (e.g., Nipbl, Olfr genes, Isl1) are not discussed. The strongest positive regulator Pdia6 is highlighted mainly for its later validation, but its screen rank is stated for the list itself (Fig. 1c-d)."

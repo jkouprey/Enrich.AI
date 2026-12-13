@@ -1,0 +1,105 @@
+paper: 7
+citation: Broderick et al., Nature Communications 2026. Influenza coinfection inhibits control of mycobacterial infection
+  in a human challenge model.
+doi: 10.1038/s41467-026-72363-2
+organism: human
+tissue_cell: Whole blood (ex vivo whole-blood mycobacterial growth inhibition assay) from human influenza A (H3N2) challenge
+  volunteers, incubated with or without BCG lux
+data_type: bulk RNA-seq
+comparison: 'DESeq2 paired model interaction term BCG: Influenza (15 influenza PCR+ participants, timepoints 0/6/24 h, BCG
+  lux-infected vs uninfected blood, pre- vs post-influenza). Positive interaction LFC = the transcriptional response to BCG
+  is larger after influenza infection (increased); negative interaction LFC = the response to BCG is diminished in the presence
+  of influenza infection (56 of 63 genes).'
+input:
+  file: input/paper7/41467_2026_72363_MOESM3_ESM.xlsx
+  sheet: Supplementary Data 1
+  columns: {gene: Gene symbol, log2FC: 'BCG: Influenza LFC', padj: 'BCG: Influenza adj. p'}
+  n_genes: 63
+  selection: 'BH-adjusted p <= 0.05 for the BCG: Influenza interaction term in the paired DESeq2 model (7 positive LFC, 56
+    negative LFC; several rows are Ensembl IDs / lncRNAs without a symbol)'
+themes:
+- id: T1
+  theme: 'Influenza blunts the BCG-induced interferon response: interferon-stimulated genes (IFI6, IFI44L, OAS1-3, MX1, RSAD2,
+    IRF7 ...) are already switched on by influenza and respond less to BCG; IPA shows Interferon Signalling and the influenza
+    hypercytokinaemia/hyperchemokinaemia pathway downregulated, and the network hub genes are all ISGs.'
+  direction: down
+  key_genes: [IFI6, IFI16, IFI35, IFI44, IFI44L, OAS1, OAS2, OAS3, RSAD2, DDX60, MX1, BST2, IRF7, LY6E]
+  quotes:
+  - {text: 'Of these, 7 were increased after influenza infection (positive log2 fold change [LFC] for BCG: Influenza) and
+      56 had decreased expression (negative LFC for BCG: Influenza), meaning the expression of these genes in response to
+      BCG was diminished in the presence of influenza infection (Fig. 3b).', location: 'Results, section ''Host mycobacterial
+      response genes switched on by influenza infection show reduced responses to BCG lux''; Fig. 3a,b'}
+  - {text: 'Many of these genes (e.g., IFI6, IFI16, IFI35, IFI44, IFI44L, OAS1, OAS2, OAS3, RSAD2, DDX60, MX1, BST2) were
+      interferon (IFN) stimulated genes (ISGs), and most have immunological roles described (Supplementary Data 1).', location: 'Results,
+      section ''Host mycobacterial response genes switched on by influenza infection show reduced responses to BCG lux'';
+      Fig. 3a'}
+  - {text: 'In this study, we observed that prior activation of innate immunological pathways in response to influenza, including
+      type 1 IFN signalling, limited their subsequent ability to respond to mycobacterial infection.', location: Discussion}
+  - {text: 'Role of Hypercytokinaemia/ hyperchemokinaemia in the Pathogenesis of Influenza (adj. p 2.14E-07, z-score - 2.6),
+      Role of Pattern Recognition Receptors in Recognition of Bacteria and Viruses (adj. p 0.00013, z-score indeterminate)
+      and Interferon Signalling (adj. p 0.00013, z-score = - 2). For two of these pathways, the z-score was negative, indicating
+      the pathway was downregulated by the BCG: Influenza interaction (Supplementary Data 4).', location: 'Results, section
+      ''Host mycobacterial response genes switched on by influenza infection show reduced responses to BCG lux'' (IPA of the
+      63 interaction genes); Supplementary Data 4'}
+  - {text: 'used cytoHubba41 to identify the top 10 most highly interconnected genes, which were all ISGs (RSAD2, MX1, OAS1,
+      OAS2, OAS3, IFI6, IRF7, IFI35, BST2 and IFI44L).', location: 'Results, section ''Relationship between hub gene expression
+      and post-influenza reduction of mycobacterial growth restriction'' (STRING PPI of the 63 interaction genes)'}
+- id: T2
+  theme: 'Innate pathogen-sensing genes are affected: the interaction genes are enriched for the Role of Pattern Recognition
+    Receptors in Recognition of Bacteria and Viruses (direction indeterminate), linking influenza to altered innate recognition
+    of mycobacteria.'
+  direction: n/a
+  key_genes: []
+  quotes:
+  - {text: 'Role of Pattern Recognition Receptors in Recognition of Bacteria and Viruses (adj. p 0.00013, z-score indeterminate)',
+    location: 'Results, section ''Host mycobacterial response genes switched on by influenza infection show reduced responses
+      to BCG lux''; Supplementary Data 4'}
+  - {text: 'As with the original model, these genes were enriched for Role of Pattern Recognition Receptors in Recognition
+      of Bacteria and Viruses (adj. p 0.0060, z-score indeterminate)', location: 'Results, cell-proportion-adjusted DESeq2
+      model (39 interaction genes, 24 shared with the 63) - supporting replication'}
+- id: T3
+  theme: Beyond ISGs, the interaction genes include genes with roles across immune processes (macrophages, B and T cells,
+    NK cells) and non-coding RNAs, suggesting multiple mechanisms underlie the influenza-induced deficit.
+  direction: both
+  key_genes: []
+  quotes:
+  - {text: 'The 63 genes we identified as significantly altered by the interaction of influenza and BCG lux include those
+      with roles in a variety of immune processes affecting macrophages, B and T cells and NK cells, as well as non-coding
+      genes, which are known to regulate expression of multiple downstream genes59.', location: Discussion}
+excluded_conclusions:
+- {conclusion: Influenza infection reduces whole-blood restriction of BCG lux growth (higher GR72 h post-influenza in PCR+
+    but not PCR- participants)., reason: 'from the functional mycobacterial growth inhibition assay (luminescence), not the
+    gene list'}
+- {conclusion: 'maSigPro time-course clusters: Cluster 1 ISGs (LY6E, IFIT1-3, OASL...) lose BCG responsiveness post-influenza;
+    Cluster 2 (CCL3/4/8/22, CXCL2, IL12B, TNF) shows higher baseline/peak expression; IFI27 most significant.', reason: 'different
+    analysis (maSigPro, 2,140 genes, Pre- vs Post-influenza BCG-infected), not the 63-gene interaction list'}
+- {conclusion: Non-restrictors have higher post-influenza baseline expression of the top six hub genes and a trend toward
+    reduced BCG responsiveness compared with Restrictors., reason: 'subgroup comparison of per-participant expression linked
+    to growth phenotype, not derivable from the gene list'}
+- {conclusion: 'Cell-type-adjusted DESeq2 model (39 genes) gives similar results, so differences reflect transcriptional regulation
+    rather than cell proportions.', reason: other model / CIBERSORTx deconvolution}
+- {conclusion: Reduced IFN-alpha2a and IFN-gamma (and IL-10) protein responses to BCG lux after influenza; higher TNF and
+    IL-1beta., reason: from cytokine measurements in MGIA supernatants}
+- {conclusion: 'Lower frequency of IFN-alpha+ classical monocytes and other IFN+ subsets, IL-10+ monocytes after BCG lux post-influenza.',
+  reason: from flow cytometry}
+- {conclusion: Influenza is a risk factor for TB; influenza vaccination may protect against TB; ISG-based TB biomarker signatures
+    must account for influenza (Singhania signature contains none of the interaction genes)., reason: 'clinical/translational
+    implications, not a biological theme of the gene list'}
+secondary_evidence:
+  source: 'Results text and Supplementary Data 4 (IPA canonical pathways for the 63 BCG: Influenza interaction genes; Supplementary
+    Data 4 not in the provided input)'
+  top_terms: [Role of Hypercytokinaemia/hyperchemokinaemia in the Pathogenesis of Influenza (z-score -2.6), Role of Pattern
+      Recognition Receptors in Recognition of Bacteria and Viruses (z-score indeterminate), Interferon Signalling (z-score
+      -2)]
+notes: 'Sign convention: the interaction LFC is the change in the BCG response caused by influenza; negative = BCG-induced
+  expression diminished after influenza (56 genes, nearly all ISGs, which have positive Influenza LFC, i.e. are raised at
+  baseline by influenza). Only 7 genes are positive (LINC-PINT, SPAG1, STK26, GPR19, RAPGEF2, MPZL1, one Ensembl ID) and the
+  authors draw no specific conclusion about them. T2 and T4 overlap with T1 (all describe the blunted ISG/type I IFN module)
+  but are kept separate because the paper reports them as distinct analyses (IPA pathways; STRING/cytoHubba hub genes) of
+  this list; a judge may treat T1/T2/T4 as one dominant theme. The PRR pathway (T3) has indeterminate z-score; MYD88 and CD14
+  (negative LFC) are in the list but the authors do not name them. Quotes copied from the text file; special characters such
+  as ''<='' were lost in the PDF text, so quotes avoid those spans.
+
+
+  Review edit (2026-11-10): former T1 (ISGs blunted), T2 (IPA interferon pathways down) and T4 (ISG hub genes) merged into
+  T1: one biological conclusion reported by three analyses; scoring them separately would triple-count it.'

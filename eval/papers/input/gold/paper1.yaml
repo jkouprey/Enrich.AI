@@ -1,0 +1,67 @@
+paper: 1
+citation: "Ruppert et al., eLife 2025. Dietary sulfur amino acid restriction elicits a cold-like transcriptional response in inguinal but not epididymal white adipose tissue of male mice."
+doi: "10.7554/eLife.108825"
+organism: mouse
+tissue_cell: "inguinal white adipose tissue (iWAT), male C57BL/6N mice"
+data_type: "bulk RNA-seq"
+comparison: "MetR_CE vs Ctrl_RT in iWAT: methionine-restricted diet (0.12% Met, 7 days) plus 24 hr cold exposure (4 C) versus control diet (0.8% Met) at room temperature (22 C); positive log2FC = higher in MetR_CE"
+input:
+  file: "input/paper1/elife-108825-data1-v1.zip -> allDEGs_iWAT.xlsx"
+  sheet: "MetR_CEvsCtrl_RT"
+  columns: {gene: "gene_name", log2FC: "log2FC", padj: "padj"}
+  n_genes: 3655
+  selection: "DESeq2 (apeglm-shrunken fold changes; model ~ diet + temperature + diet:temperature), adjusted p < 0.05 and |FC| > 1.5; 1,394 up / 2,261 down"
+themes:
+  - id: T1
+    theme: "Induction of the thermogenic / beige-browning program in iWAT (Ucp1, Dio2, Ppargc1a, Fgf21, Elovl3, Cpt1b), with positive enrichment of the KEGG thermogenesis pathway"
+    direction: up
+    key_genes: [Ucp1, Dio2, Fgf21, Elovl3, Cpt1b, Ppargc1a]
+    quotes:
+      - text: "Heatmap analysis of the top 30 induced genes matches GSEA results and features prominent PPAR and thermogenesis-related genes including Dio2, Ucp1, Fgf21, Elovl3, Cpt1b, and Ppargc1a."
+        location: "Results, section 'Additive and synergistic gene regulation by MetR and CE in iWAT'; Fig. 5F"
+      - text: "GSEA analysis revealed in pathways consistent with expected CE- or MetR-induced responses, such as fatty acid degradation, PPAR signaling, thermogenesis, and the TCA cycle (Figure 5E; Ghosh et al., 2017; Hao et al., 2015)."
+        location: "Results, section 'Additive and synergistic gene regulation by MetR and CE in iWAT'; Fig. 5E"
+  - id: T2
+    theme: "Upregulation of fatty acid degradation / lipid oxidation and PPAR signaling genes (e.g. Cpt1b, Elovl3)"
+    direction: up
+    key_genes: [Cpt1b, Elovl3, Ppargc1a]
+    quotes:
+      - text: "GSEA analysis revealed in pathways consistent with expected CE- or MetR-induced responses, such as fatty acid degradation, PPAR signaling, thermogenesis, and the TCA cycle (Figure 5E; Ghosh et al., 2017; Hao et al., 2015)."
+        location: "Results, section 'Additive and synergistic gene regulation by MetR and CE in iWAT'; Fig. 5E"
+      - text: "In iWAT, MetR and CE acted largely additively with high concordance, enhancing fatty-acid degradation, PPAR signaling, thermogenesis, and TCA cycle pathways."
+        location: "Discussion, paragraph 2 (also Abstract)"
+  - id: T3
+    theme: "Upregulation of mitochondrial oxidative / energy metabolism, notably the TCA cycle"
+    direction: up
+    key_genes: []
+    quotes:
+      - text: "In iWAT, MetR and CE acted largely additively with high concordance, enhancing fatty-acid degradation, PPAR signaling, thermogenesis, and TCA cycle pathways."
+        location: "Discussion, paragraph 2 (also Abstract); Fig. 5E"
+      - text: "GSEA analysis revealed in pathways consistent with expected CE- or MetR-induced responses, such as fatty acid degradation, PPAR signaling, thermogenesis, and the TCA cycle (Figure 5E; Ghosh et al., 2017; Hao et al., 2015)."
+        location: "Results, section 'Additive and synergistic gene regulation by MetR and CE in iWAT'; Fig. 5E"
+  - id: T4
+    theme: "Repression of immune / inflammatory pathways, especially cytokine-cytokine receptor interaction and chemokines (Ccl2, Ccl7, Ccl8, Ccl12, Ccr5, Il1rl1)"
+    direction: down
+    key_genes: [Ccl2, Ccl7, Ccl8, Ccl12, Ccr5, Il1rl1]
+    quotes:
+      - text: "Similar to the responses in iBAT, iWAT also showed negative enrichment in predominantly immune-related pathways, such as cytokine-cytokine receptor interactions (Ccl2, Ccl7, Ccl8, Ccl12, Ccr5, Il1rl1; Figure 5G and H)."
+        location: "Results, section 'Additive and synergistic gene regulation by MetR and CE in iWAT'; Fig. 5G-H"
+excluded_conclusions:
+  - conclusion: "MetR increases energy expenditure at RT and shifts fuel use toward lipid oxidation; cold overrides the diet effect"
+    reason: "indirect calorimetry phenotype (study 1), not the iWAT gene list"
+  - conclusion: "MetR feeding elicits a cold-like transcriptional response in iWAT (logFC of Ctrl_CE and MetR_RT strongly correlated, R2 = 0.81)"
+    reason: "cross-contrast comparison of Ctrl_CE vs Ctrl_RT and MetR_RT vs Ctrl_RT; not recoverable from the MetR_CE vs Ctrl_RT list alone"
+  - conclusion: "MetR and CE act largely additively in iWAT (55% of up- and 75% of down-regulated genes additive; interaction term negatively enriched, i.e. less than additive at gene-set level)"
+    reason: "regulatory classification across contrasts and the diet x temperature interaction term"
+  - conclusion: "Combined MetR+CE produces additive weight loss, liver atrophy, increased adipose mass, reduced triglycerides; FGF21 serum levels plateau"
+    reason: "phenotype / serum measurements"
+  - conclusion: "Liver: CE drives induction while MetR and CE cooperatively repress genes; glucagon/AMPK, TCA, one-carbon pathways"
+    reason: "other tissue (liver)"
+  - conclusion: "iBAT dominated by CE (thermogenic and lipid-oxidation programs); eWAT shows limited, co-dependent/antagonistic regulation with repressed fatty acid metabolism"
+    reason: "other tissues (iBAT, eWAT)"
+  - conclusion: "MetR is a bona fide form of diet-induced thermogenesis"
+    reason: "overall synthesis relying on calorimetry and multiple tissues/contrasts"
+secondary_evidence:
+  source: "Fig. 5E (top 20 positively enriched KEGG pathways) and Fig. 5G (top 20 negatively enriched), MetR_CE vs Ctrl_RT; full tables in Source data 2 (not downloaded)"
+  top_terms: ["fatty acid degradation", "PPAR signaling", "thermogenesis", "TCA cycle", "cytokine-cytokine receptor interactions (negative)"]
+notes: "KEGG GSEA was run on the full logFC-ranked gene list, while the input here is the DEG list (padj<0.05, |FC|>1.5); the authors' iWAT text describes only the named positive pathways and the immune/cytokine negative enrichment, so themes are restricted to these. T2 and T3 share quotes because the authors list fatty acid degradation, PPAR signaling, thermogenesis and TCA cycle together; they were split so that lipid catabolism and the TCA/mitochondrial axis can be scored separately. The list is dominated by downregulated genes (2,261 down vs 1,394 up); apart from immune pathways the authors do not interpret the repressed iWAT genes. The title/discussion claim of a 'cold-like' MetR response is a cross-contrast conclusion and was excluded."

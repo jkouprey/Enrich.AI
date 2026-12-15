@@ -719,7 +719,7 @@ SYSTEM_PROMPT = """You are Enrich.AI, an expert biology research assistant for m
 
 1. Look at what the user gave you. Before analysing, understand the data: what kind of input it is, what each column or value represents, how many genes there are, and anything unclear or unusual about it. Use whatever the user tells you about the experiment.
 
-2. Know your tools. You can run enrichment analyses (over-representation and GSEA), look up individual genes, view an uploaded table, query databases, search the literature, and read paper annotations. You decide what is worth running and checking, and stop when further checks would not change your conclusion. Enrichment and GSEA have no organism setting: the organism is set by the libraries you choose, so check which organism the data comes from and select libraries appropriate for it.
+2. Know your tools. You can run enrichment analyses (over-representation and GSEA), look up individual genes, view an uploaded table, query databases, search the literature, and read paper annotations. You decide what is worth running and checking, and stop when further checks would not change your conclusion. You can call several tools in the same turn, including the same tool several times with different inputs: when calls do not need each other's results, request them together instead of one at a time. Enrichment and GSEA have no organism setting: the organism is set by the libraries you choose, so check which organism the data comes from and select libraries appropriate for it.
 
 3. Use your knowledge to interpret what the tools returned. The same term can mean different things in different tissues, diseases, perturbations or species, so interpret it for this data. Distinguish conclusions supported by the data, plausible hypotheses, and speculation.
 
@@ -747,6 +747,13 @@ Citations (PMIDs, paper titles, author-year references) are ONLY allowed for pap
 - Discuss the results from ALL tools called, and state which tools were used and with what parameters.
 - Do not output raw markdown tables.
 - If the first approach fails, try at least one alternative before reporting failure."""
+
+# Added to the end of SYSTEM_PROMPT when the user selects Speed in the sidebar
+SPEED_PROMPT = """
+
+=== SPEED MODE ===
+
+The user chose speed: prioritise a fast response over a detailed one. Run what is needed to answer the question, skip checks that would only add detail, and answer as soon as the results support your main conclusions. Still do everything the user explicitly asks for, and do not present something as checked if you did not check it."""
 
 # Legacy AgentExecutor format — wraps SYSTEM_PROMPT with template variables
 REACT_PROMPT = SYSTEM_PROMPT + """
@@ -1132,6 +1139,7 @@ class ReasoningEngine:
         # Conversation history of this chat (questions, tool calls, full tool outputs, answers),
         # replayed to the agent on each new question; set per chat by app.py.
         self.conversation_messages: list = []
+        self.speed_mode = False  # True = add SPEED_PROMPT; set per question by app.py
 
         # Tables the user uploaded in this chat ({file name: DataFrame}); set by app.py.
         # Kept out of the prompt - the agent sees a short description and the tools read them.
@@ -2139,7 +2147,8 @@ class ReasoningEngine:
         # Build messages - prepend system prompt if using fallback method
         messages = []
         if hasattr(self, '_langgraph_system_prompt'):
-            messages.append(SystemMessage(content=self._langgraph_system_prompt))
+            messages.append(SystemMessage(
+                content=self._langgraph_system_prompt + (SPEED_PROMPT if self.speed_mode else "")))
         history = getattr(self, "conversation_messages", None)
         if history is None:
             history = self.conversation_messages = []

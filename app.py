@@ -1781,6 +1781,14 @@ def render_sidebar():
             if not st.session_state.byok_keys.get(provider):
                 st.caption("No key entered — the free model will be used.")
 
+        # Response mode: Speed adds SPEED_PROMPT to the agent's system prompt
+        # (seeded from response_mode because New Chat reruns before this widget and drops its state)
+        if "response_mode_radio" not in st.session_state:
+            st.session_state.response_mode_radio = st.session_state.get("response_mode", "Detailed")
+        st.session_state.response_mode = st.radio(
+            "Response mode", ["Detailed", "Speed"], horizontal=True, key="response_mode_radio",
+            help="Speed: fewer rounds of tool calls, faster answer. Detailed: more checks, slower.")
+
         # Enrichr Libraries
         with st.expander("📚 Enrichr Libraries", expanded=False):
             st.caption("Quick Select:")
@@ -5436,6 +5444,7 @@ def handle_user_query(query: str):
         engine.previous_envelopes = st.session_state.current_session.setdefault("engine_memory", [])
         engine.uploaded_tables = st.session_state.current_session.setdefault("uploaded_tables", {})
         engine.conversation_messages = st.session_state.current_session.setdefault("engine_messages", [])
+        engine.speed_mode = st.session_state.get("response_mode") == "Speed"
         result = engine.run(
             query,
             selected_libraries=st.session_state.selected_libraries or None,

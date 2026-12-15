@@ -367,7 +367,8 @@ def _wrap_enrichment_analysis(
         genes: str,
         libraries: Optional[str] = None,
         p_value_threshold: float = 0.05,
-        top_n: Optional[int] = None
+        top_n: Optional[int] = None,
+        table_filter: Optional[str] = None
 ) -> str:
     """Wrapper - returns structured summary + full results for LLM analysis"""
     try:
@@ -400,6 +401,8 @@ def _wrap_enrichment_analysis(
         summary_parts.append(f"Genes analyzed: {result.get('gene_count', 0)}")
         summary_parts.append(f"Total significant terms: {result.get('significant_terms_total', 0)}")
         summary_parts.append(f"Libraries tested: {', '.join(result.get('libraries_tested', []))}")
+        if table_filter:
+            summary_parts.append(f"Genes selected with: {table_filter}")
         failed_libs = result.get("libraries_failed") or []
         if failed_libs:
             summary_parts.append(
@@ -1247,7 +1250,8 @@ class ReasoningEngine:
                     return json.dumps({"error": f"Could not select genes from the table: {e}",
                                        "tool": "run_enrichment_analysis"})
             return _wrap_enrichment_analysis(genes=genes, libraries=libraries,
-                                             p_value_threshold=p_value_threshold, top_n=top_n)
+                                             p_value_threshold=p_value_threshold, top_n=top_n,
+                                             table_filter=table_filter)
 
         def _view_table_tool(table_name: Optional[str] = None, genes: Optional[str] = None,
                              gene_column: Optional[str] = None, table_filter: Optional[str] = None,

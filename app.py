@@ -2,8 +2,9 @@
 # Full integration with visualizer.py, Gemini interpretations, and beautiful UI
 import socket
 
-_orig = socket.getaddrinfo
-socket.getaddrinfo = lambda *a, **k: [r for r in _orig(*a, **k) if r[0] == socket.AF_INET]
+if not hasattr(socket, "_orig_getaddrinfo"):
+    socket._orig_getaddrinfo = socket.getaddrinfo
+    socket.getaddrinfo = lambda *a, **k: [r for r in socket._orig_getaddrinfo(*a, **k) if r[0] == socket.AF_INET]
 
 import streamlit as st
 import pandas as pd

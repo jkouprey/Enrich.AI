@@ -4195,7 +4195,7 @@ def render_literature_card(papers: List[Dict], query: str = "", card_key: str = 
 
     col1, col2, col3, col4, col5 = st.columns(5)
     col1.metric("📄 Papers", total)
-    col2.metric("⭐ High Specificity", high_spec)
+    col2.metric("⭐ High Specificity", high_spec)
     col3.metric("🔓 Open Access", open_access)
     col4.metric("🔎 With Abstract", with_abstract)
     col5.metric("📊 Avg Citations", f"{avg_citations:.1f}")

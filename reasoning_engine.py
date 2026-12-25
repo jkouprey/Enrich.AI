@@ -1968,7 +1968,7 @@ class ReasoningEngine:
         return envelope
 
     def run(self, query: str, chat_history: list = None, selected_libraries: List[str] = None,
-            progress_callback=None) -> Dict:
+            progress_callback=None, text_callback=None) -> Dict:
         """
         Main entry point - backward compatible interface for app.py.
 
@@ -1979,6 +1979,7 @@ class ReasoningEngine:
             self.selected_libraries = selected_libraries
 
         self._progress_callback = progress_callback
+        self._text_callback = text_callback  # receives the answer so far while the model writes it
         start_time = time.time()
         self.query_id = str(uuid.uuid4())[:8]
         self.envelope = MergedEnvelope(query_id=self.query_id)
@@ -2179,31 +2180,42 @@ class ReasoningEngine:
             return PRETTY.get(name, name.replace("_", " ").capitalize())
 
         from langgraph.errors import GraphRecursionError
+        cb = getattr(self, "_progress_callback", None)
+        text_cb = getattr(self, "_text_callback", None)
+        live_id, live_text, n_seen = None, "", len(messages)
         try:
-            for chunk in self.agent_executor.stream(
+            for mode, chunk in self.agent_executor.stream(
                     {"messages": messages},
                     # 60, not 30: each tool call costs ~2 graph steps, so 30 capped the run at
                     # ~14 calls. Validation-heavy runs legitimately reach 9-10 calls and were
                     # dying with GraphRecursionError, returning an empty answer. This raises the
                     # ceiling only - it does not encourage more calls.
                     config={"recursion_limit": RECURSION_LIMIT},
-                    stream_mode="values",
+                    # "messages" (the text as it is written) only when the UI asked for it
+                    stream_mode=["values", "messages"] if text_cb else ["values"],
             ):
+                if mode == "messages":
+                    token, meta = chunk
+                    if meta.get("langgraph_node") == "agent":  # not the paper-scoring calls inside tools
+                        if token.id != live_id:
+                            live_id, live_text = token.id, ""
+                        live_text += token.text
+                        # the plan-check reply "COMPLETE" is not an answer
+                        if live_text.strip() and not "COMPLETE".startswith(live_text.strip()[:8]):
+                            text_cb(live_text)
+                    continue
                 result = chunk  # each chunk is the full state; last one is final
-                # report the latest tool activity to the UI, if a callback was provided
-                cb = getattr(self, "_progress_callback", None)
+                # report the new tool activity to the UI, if a callback was provided
                 if cb:
                     msgs = chunk.get("messages", [])
-                    if msgs:
-                        last = msgs[-1]
-                        # a tool just produced output
-                        if type(last).__name__ == "ToolMessage":
-                            tool_name = getattr(last, "name", "tool")
-                            cb(f"✓ {pretty(tool_name)}")
-                        # the model requested tool calls
-                        elif type(last).__name__ == "AIMessage" and getattr(last, "tool_calls", None):
-                            for tc in last.tool_calls:
-                                cb(f"→ {pretty(tc.get('name', 'tool'))}")
+                    for m in msgs[n_seen:]:
+                        if type(m).__name__ == "ToolMessage":
+                            cb(f"✓ {pretty(getattr(m, 'name', 'tool'))}")
+                        elif type(m).__name__ == "AIMessage":
+                            for tc in (getattr(m, "tool_calls", None) or []):
+                                cb(f"→ {pretty(tc.get('name', 'tool'))} · "
+                                   f"{self._format_tool_args(tc.get('name'), tc.get('args'))}")
+                    n_seen = len(msgs)
         except GraphRecursionError:
             # Step limit reached: instead of failing with no answer, ask the model ONCE (no tools)
             # to answer from what it has gathered. A trailing tool request that never ran is dropped.

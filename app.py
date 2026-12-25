@@ -5449,6 +5449,7 @@ def handle_user_query(query: str):
             query,
             selected_libraries=st.session_state.selected_libraries or None,
             progress_callback=st.session_state.get("_progress_cb"),
+            text_callback=st.session_state.get("_text_cb"),
         )
         # run() may re-slice the list when trimming, so write it back
         st.session_state.current_session["engine_memory"] = engine.previous_envelopes
@@ -5504,13 +5505,16 @@ def render_chat_interface():
         with st.chat_message("user", avatar=_get_user_avatar()):
             st.markdown(query)
 
-        with st.status("🔄 Analyzing...", expanded=True) as status:
+        box = st.status("🔄 Analyzing...", expanded=True)
+        live = st.empty()  # below the box: the answer, shown while it is being written
+        with box as status:
             def _cb(msg):
                 status.write(msg)
 
             st.session_state["_progress_cb"] = _cb
+            st.session_state["_text_cb"] = lambda text: live.markdown(text + " ▌")
             result = handle_user_query(query)
-            st.session_state["_progress_cb"] = None
+            st.session_state["_progress_cb"] = st.session_state["_text_cb"] = None
             status.update(label="✓ Analysis complete", state="complete", expanded=False)
 
         st.session_state.processing = False
